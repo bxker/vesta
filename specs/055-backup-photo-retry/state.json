@@ -6,7 +6,7 @@
     "id": "55",
     "title": "Retry incomplete nightly backups until required photos are verified",
     "url": "https://github.com/bxker/vesta/issues/55",
-    "pr": null
+    "pr": "https://github.com/bxker/vesta/pull/60"
   },
   "slug": "055-backup-photo-retry",
   "branch": "055-backup-photo-retry",
@@ -15,11 +15,11 @@
   "size": "small",
   "mode": "inline",
   "delivery": "normal",
-  "stage": "deliver",
+  "stage": "measure",
   "gates": {
     "spec": "approved",
     "plan": "skipped",
-    "deliver": "pending"
+    "deliver": "approved"
   },
   "domains": [
     "brainrc-go-service"
@@ -134,7 +134,9 @@
       "implement": "2026-12-25T22:36:28Z",
       "verify": "2026-12-25T22:37:35Z",
       "document": "2026-12-25T22:39:26Z",
-      "deliver": "2026-12-25T22:39:42Z"
+      "deliver": "2026-12-25T22:39:42Z",
+      "watch": "2026-12-25T23:39:15Z",
+      "measure": "2026-12-25T23:59:43Z"
     },
     "gates": {
       "spec": {
@@ -142,7 +144,8 @@
         "approved_at": "2026-12-25T22:36:28Z"
       },
       "deliver": {
-        "presented_at": "2026-12-25T22:39:48Z"
+        "presented_at": "2026-12-25T22:39:48Z",
+        "approved_at": "2026-12-25T23:37:59Z"
       }
     },
     "gate_rework": {
@@ -155,9 +158,28 @@
       "first_pass": 1
     },
     "retries": 0,
-    "interventions": 0
+    "interventions": 0,
+    "pr_opened_at": "2026-12-25T23:38:22Z",
+    "time_to_merge": 19
   },
   "living": [
     "backups"
-  ]
+  ],
+  "watch": {
+    "checked_at": "2026-12-25T23:59:43Z",
+    "head_sha": "81b5e0bb93860182fc8eb743a8185ae46f75d741",
+    "ci_failures": [],
+    "review_rounds": 0,
+    "threads": {
+      "total": 0,
+      "fixed": 0,
+      "replied": 0,
+      "flagged": 0
+    },
+    "thread_log": [],
+    "merged_at": "2026-12-25T23:57:32Z",
+    "outcome": "merged",
+    "post_merge": "pass",
+    "records": "carried"
+  }
 }

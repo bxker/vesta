@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "ticket": {
+    "source": "github",
+    "ref": "gh:56",
+    "id": "56",
+    "title": "Make interrupted restores recoverable across records and photos",
+    "url": "https://github.com/bxker/vesta/issues/56",
+    "pr": null
+  },
+  "slug": "056-recoverable-restore",
+  "branch": "056-recoverable-restore",
+  "base": "main",
+  "worktree": "/workspace/scratch/deep/.brainrc-worktrees/vesta/056-recoverable-restore",
+  "size": "standard",
+  "mode": "fallback",
+  "delivery": "normal",
+  "stage": "spec",
+  "gates": {
+    "spec": "pending",
+    "plan": "pending",
+    "deliver": "pending"
+  },
+  "domains": [
+    "brainrc-go-service"
+  ],
+  "targets": {},
+  "risk": {
+    "level": "medium",
+    "reasons": [
+      {
+        "level": "medium",
+        "class": "code",
+        "why": "code outside the other classes",
+        "paths": [
+          "internal/backup/backup.go",
+          "internal/backup/restore.go",
+          "cmd/vesta/main.go"
+        ]
+      },
+      {
+        "level": "medium",
+        "class": "test-code",
+        "why": "adds or changes test code, which a person reads (low is test data)",
+        "paths": [
+          "internal/backup/restore_test.go"
+        ]
+      },
+      {
+        "level": "low",
+        "class": "tests",
+        "why": "tests and evals",
+        "paths": [
+          "internal/backup/restore_test.go"
+        ]
+      },
+      {
+        "level": "low",
+        "class": "docs",
+        "why": "documentation",
+        "paths": [
+          "README.md"
+        ]
+      }
+    ],
+    "files": 5,
+    "source": "paths"
+  },
+  "commands": {
+    "test": "make test",
+    "lint": "make lint",
+    "build": "go build ./...",
+    "validate": [
+      "go vet ./...",
+      "go mod tidy -diff",
+      "gofmt -l ."
+    ],
+    "plan": null,
+    "baseline_failures": []
+  },
+  "tasks": [],
+  "blocked": null,
+  "budget": {
+    "minutes": 240,
+    "source": "default"
+  },
+  "metrics": {
+    "started_at": "2026-12-26T20:25:21Z",
+    "stage_started_at": {
+      "intake": "2026-12-26T20:25:21Z",
+      "spec": "2026-12-26T20:25:22Z"
+    },
+    "gates": {
+      "spec": {
+        "presented_at": "2026-12-26T20:25:50Z"
+      }
+    },
+    "gate_rework": {
+      "spec": 0,
+      "plan": 0,
+      "deliver": 0
+    },
+    "reviews": {
+      "total": 0,
+      "first_pass": 0
+    },
+    "retries": 0,
+    "interventions": 0
+  }
+}
