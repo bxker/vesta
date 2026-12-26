@@ -22,12 +22,18 @@ func (b *Backups) safetyCopy(now time.Time) error {
 	base := now.Format("2006-01-02-before-restore-150405")
 	label := base
 	for n := 1; ; n++ {
-		_, err := os.Lstat(b.path(label))
-		if errors.Is(err, fs.ErrNotExist) {
+		// Both prefixes share the label namespace. A Vesta archive would
+		// hide a Pino archive with the same label on every subsequent restore.
+		_, current := os.Lstat(b.path(label))
+		_, legacy := os.Lstat(b.oldPath(label))
+		if errors.Is(current, fs.ErrNotExist) && errors.Is(legacy, fs.ErrNotExist) {
 			break
 		}
-		if err != nil {
-			return err
+		if current != nil && !errors.Is(current, fs.ErrNotExist) {
+			return current
+		}
+		if legacy != nil && !errors.Is(legacy, fs.ErrNotExist) {
+			return legacy
 		}
 		label = base + "-" + strconv.Itoa(n)
 	}
