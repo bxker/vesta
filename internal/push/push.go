@@ -103,11 +103,12 @@ type Service struct {
 	gather    time.Duration // how long changes by others are collected
 	later     time.Duration // how long a test waits when asked to, so the app can be closed first
 
-	mu      sync.Mutex
-	st      pushState
-	tokens  map[string]token
-	pending map[author][]logEntry
-	waiting map[string]bool // endpoints with a test waiting to go
+	mu       sync.Mutex
+	st       pushState
+	tokens   map[string]token
+	pending  map[author][]logEntry
+	waiting  map[string]bool      // endpoints with a test waiting to go
+	notified map[string]time.Time // household/account -> when its device last sent a change
 }
 
 type pushState struct {
@@ -124,7 +125,7 @@ type token struct {
 }
 
 func Open(dir, subject string, hs *household.Homes) (*Service, error) {
-	p := &Service{subject: subject, homes: hs, gather: time.Minute, later: 20 * time.Second, tokens: map[string]token{}, pending: map[author][]logEntry{}, waiting: map[string]bool{},
+	p := &Service{subject: subject, homes: hs, gather: time.Minute, later: 20 * time.Second, tokens: map[string]token{}, pending: map[author][]logEntry{}, waiting: map[string]bool{}, notified: map[string]time.Time{},
 		client: &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	p.file = statefile.New(filepath.Join(dir, "push.json"), 0o600, func() ([]byte, error) {
 		p.mu.Lock()
@@ -458,7 +459,12 @@ func (p *Service) tick(ctx context.Context, now time.Time) {
 	p.mu.Unlock()
 	p.file.Changed()
 	for _, h := range p.homes.Accounts.All() {
-		if targets := p.targets(h.ID, func(pr Prefs) bool { return pr.Reminders }); len(targets) > 0 {
+		targets := p.targets(h.ID, func(pr Prefs) bool { return pr.Reminders })
+		switch {
+		case len(targets) == 0:
+		case h.Encrypted:
+			p.sendPrepared(ctx, h, targets, from, now)
+		default:
 			p.remind(ctx, h, targets, from, now)
 		}
 	}

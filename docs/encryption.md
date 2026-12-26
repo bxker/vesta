@@ -3,10 +3,28 @@
 The aim: the server stores, syncs and sends reminders, but can't read any of it. Every household
 has its own key, made and used only on its members' devices.
 
-**Status:** the keys are in use. Devices prepare sealed reminders, which the server checks against
-its own but doesn't send yet. The encrypted form of the data (`web/app/vault.js`) is written and
-tested, but the app still stores readable data. [SECURITY.md](../SECURITY.md) says what to expect
-today.
+**Status:** new households are encrypted: the server keeps their documents and photos sealed, and
+sends the reminders their devices prepared. Households from before stay readable until they are
+moved, which isn't built yet. In those, devices prepare sealed reminders too, and the server
+checks them against its own. [SECURITY.md](../SECURITY.md) says what to expect today.
+
+## An encrypted household
+
+Family & settings says when a household is encrypted. Every household made from now on is, and so is
+the first one on a new server. On a server that already has data, that first household stays
+readable.
+
+- **Documents** are sealed in the browser (`claude-shim.js`, the app's whole data layer) and kept
+  as `sealed/<name>` with a version. Each write must be the next version of that document, so an
+  old copy can't be put back; when two devices write at once, the later one is written after the
+  other, and wins, as before. A deleted document is a sealed empty one, so a delete can't be undone
+  by the server either. The server refuses readable documents for the household.
+- **Photos** are sealed before upload, under an id the device picks, and opened for display.
+- **Reminders** are the ones its devices prepared (below). If a device can't open one, it shows
+  that there is a reminder, and nothing else.
+- **Changes by others** are worded by the device that made them, the way the server words them for
+  a readable household, and sent sealed after a minute.
+- A document or photo that doesn't open (damaged, or moved to another name) is left out.
 
 ## What the server will and won't see
 
@@ -69,9 +87,9 @@ the title and text sealed. Every change replaces the whole set, and so does the 
 day. Times are read in the server's time zone (`TZ`), which is the household's. The last notice, a
 week before they run out, asks everyone to open Vesta. Family & settings says how far they reach.
 
-For now the server still sends its own, and checks each moment against the devices': the same
-time, to the same people. Family & settings shows the count and the last few that differed. Once
-they have matched for a while, an encrypted household's reminders will be the devices' alone.
+In an encrypted household these are the only reminders. In a readable one the server still sends
+its own, and checks each moment against the devices': the same time, to the same people. Family &
+settings shows the count and the last few that differed.
 
 ## Checking a device
 
@@ -83,13 +101,11 @@ is how real notifications arrive.
 
 ## Still to build
 
-1. New households store encrypted items and photos, and the server sends the reminders devices
-   prepared instead of its own.
-2. Existing households: full backup, encrypt, download and compare, switch, and a way back for a
+1. Existing households: full backup, encrypt, download and compare, switch, and a way back for a
    while.
-3. A new household key when someone leaves, the code members compare, and a page that shows who can
+2. A new household key when someone leaves, the code members compare, and a page that shows who can
    read what.
-4. An outside review.
+3. An outside review.
 
 ## What it won't protect against
 

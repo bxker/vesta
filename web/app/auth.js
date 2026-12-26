@@ -106,7 +106,8 @@ ${email()}${newPw('Password')}${hasData ? '' : names()}${submit('Create account'
       f: async v => {
         strong(v.password);
         const a = await Keys.newAccount(v.email, v.password);
-        await VESTA.api('auth/setup', { code: v.code, ...a.body, household: await Keys.newHousehold(a.key, v.home || 'Our home') });
+        // Encrypted, unless there is data here already: the server keeps that readable for now.
+        await VESTA.api('auth/setup', { code: v.code, ...a.body, household: { ...await Keys.newHousehold(a.key, v.home || 'Our home'), encrypted: true } });
         const me = await VESTA.api('auth/me'); await Keys.keep(me.account, a.key);
         if (!hasData) await firstPerson(me.households[0].id, v);
         else if (store.get('vesta.me')) await VESTA.api('h/' + me.households[0].id + '/claim', { person: store.get('vesta.me') }).catch(() => {}); // who this device said it was before accounts
@@ -117,7 +118,14 @@ ${email()}${newPw('Password')}${hasData ? '' : names()}${submit('Create account'
   const names = () => `<label class="field"><span>Household name</span><input type="text" name="home" value="Our home" maxlength="40" required></label><label class="field"><span>Your first name</span><input type="text" name="person" autocomplete="given-name" maxlength="24" required></label>`;
   // A new household starts with just the person who made it.
   async function firstPerson(hid, v) {
-    const r = await fetch('/api/h/' + hid + '/doc?path=home/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Vesta': '1' }, body: JSON.stringify({ name: v.home, people: [{ id: 'p1', name: v.person, c: 2 }] }) });
+    const settings = { name: v.home, people: [{ id: 'p1', name: v.person, c: 2 }] }, H = { 'Content-Type': 'application/json', 'X-Vesta': '1' };
+    const me = await VESTA.api('auth/me'), h = me.households.find(x => x.id === hid);
+    let r;
+    if (h && h.encrypted) {
+      const key = VESTA.key || await Keys.kept(me.account), vault = await Vault.open(await Keys.openHousehold(key, h.key), hid, 1);
+      const s = await vault.seal('home/settings', 1, settings);
+      r = await fetch('/api/h/' + hid + '/sealed?name=' + s.name, { method: 'PUT', headers: H, body: JSON.stringify({ version: 1, text: s.text }) });
+    } else r = await fetch('/api/h/' + hid + '/doc?path=home/settings', { method: 'PUT', headers: H, body: JSON.stringify(settings) });
     if (!r.ok) throw new Error('Couldn’t save the household’s name.');
     await VESTA.api('h/' + hid + '/claim', { person: 'p1' });
   }
@@ -168,7 +176,7 @@ ${email()}${newPw('Password')}${hasData ? '' : names()}${submit('Create account'
 
   /* ---------- used by the app too ---------- */
   VESTA.startHousehold = async v => {
-    const { household } = await VESTA.api('auth/household', await Keys.newHousehold(VESTA.key, v.home));
+    const { household } = await VESTA.api('auth/household', { ...await Keys.newHousehold(VESTA.key, v.home), encrypted: true });
     await firstPerson(household, v); VESTA.pick(household);
   };
   // View choices (which person, which list) belong to one household.
@@ -208,7 +216,7 @@ ${email()}${newPw('Password')}${hasData ? '' : names()}${submit('Create account'
   }
   function open() {
     document.body.classList.remove('signin'); $('app').innerHTML = '<p style="padding:40px 0;color:#777">Opening your home…</p>';
-    for (const f of ['claude-shim', 'push-client', 'core', 'editor', 'views1', 'views2', 'search', 'sheets', 'actions', 'account', 'vault', 'notices', 'prepared']) { const s = document.createElement('script'); s.src = f + '.js'; s.async = false; document.body.append(s); }
+    for (const f of ['claude-shim', 'push-client', 'core', 'editor', 'views1', 'views2', 'search', 'sheets', 'actions', 'account', 'notices', 'prepared']) { const s = document.createElement('script'); s.src = f + '.js'; s.async = false; document.body.append(s); }
   }
 
   if (!window.isSecureContext || !crypto.subtle) {

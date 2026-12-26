@@ -8,8 +8,9 @@ Only the latest release gets fixes.
 
 ## What to expect today
 
-- Vesta's data is **not end-to-end encrypted yet**. Whoever runs the server, or gets hold of its
-  files or backups, can read it.
+- New households are **end-to-end encrypted** (see [docs/encryption.md](docs/encryption.md),
+  including what that won't protect against). Households made before are **not encrypted yet**: whoever
+  runs the server, or gets hold of its files or backups, can read them.
 - The code has had no outside review. Run it on a private network, not on the open internet.
 - The server trusts its own machine and anyone who can read its log while it has no accounts (the
   log shows the setup code).

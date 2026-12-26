@@ -26,11 +26,12 @@ func (a *Accounts) Household(acct, hid string) (Household, bool) {
 }
 
 type Membership struct {
-	ID     string `json:"id"`
-	Label  string `json:"label"`
-	Key    string `json:"key"`
-	Owner  bool   `json:"owner"`
-	Person string `json:"person"`
+	ID        string `json:"id"`
+	Label     string `json:"label"`
+	Key       string `json:"key"`
+	Owner     bool   `json:"owner"`
+	Person    string `json:"person"`
+	Encrypted bool   `json:"encrypted"`
 }
 
 type Profile struct {
@@ -54,7 +55,7 @@ func (a *Accounts) Profile(s Session) Profile {
 	}
 	for _, m := range a.st.Members {
 		if m.Account == x.ID {
-			out.Households = append(out.Households, Membership{m.Household, a.st.Households[m.Household].Label, m.Key, m.Owner, m.Person})
+			out.Households = append(out.Households, Membership{m.Household, a.st.Households[m.Household].Label, m.Key, m.Owner, m.Person, a.st.Households[m.Household].Encrypted})
 		}
 	}
 	return out
@@ -89,7 +90,7 @@ func (a *Accounts) AddHousehold(s Session, n NewHousehold) (Household, error) {
 			return Household{}, &Problem{409, "too_many", "That's the most households one account can have."}
 		}
 		id := randomID(9)
-		h := &Household{ID: id, Label: n.Label, Dir: "households/" + id, Created: a.now().UnixMilli()}
+		h := &Household{ID: id, Label: n.Label, Dir: "households/" + id, Created: a.now().UnixMilli(), Encrypted: n.Encrypted}
 		a.st.Households[id] = h
 		a.st.Members = append(a.st.Members, member{Account: s.Account, Household: id, Owner: true, Key: n.Key, Joined: h.Created})
 		return *h, nil

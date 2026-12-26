@@ -98,10 +98,20 @@ func (s *Store) Get(path string) json.RawMessage {
 
 // Put writes a document and returns what was there before.
 func (s *Store) Put(path string, data json.RawMessage) (before json.RawMessage, t int64, err error) {
+	return s.PutIf(path, data, nil)
+}
+
+// PutIf writes a document if check, given what is there now (nil if nothing), returns nil.
+func (s *Store) PutIf(path string, data json.RawMessage, check func(old json.RawMessage) error) (before json.RawMessage, t int64, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	d := doc{Data: data, T: time.Now().UnixMilli()}
 	old, had := s.docs[path]
+	if check != nil {
+		if err := check(old.Data); err != nil {
+			return nil, 0, err
+		}
+	}
 	size := s.size + d.size()
 	if had {
 		size -= old.size()

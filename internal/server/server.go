@@ -36,6 +36,7 @@ const maxAsset = 15 << 20
 
 var (
 	imageExt   = map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
+	withSealed = map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif", "application/octet-stream": sealedExt}
 	staticType = map[string]string{".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json"}
 	blobID     = regexp.MustCompile(`^[a-f0-9]{32}$`)
 	appScripts = regexp.MustCompile(`<script src="[a-z0-9]+\.js"></script>\n`)
@@ -210,10 +211,30 @@ func (s *Server) household(w http.ResponseWriter, r *http.Request, me account.Se
 		sendJSON(w, 200, map[string]any{"docs": hm.All()})
 	case route == "events" && r.Method == http.MethodGet:
 		s.events(w, r, hm, func() bool { return s.accounts.Alive(me, hid) })
+	case route == "doc" && h.Encrypted:
+		refuse(w, 403, "encrypted", "This household is encrypted: the server takes only sealed documents. Reload Vesta.")
 	case route == "doc":
 		s.document(w, r, me, h, hm)
+	case route == "sealed" && r.Method == http.MethodPut:
+		s.sealed(w, r, h, hm)
+	case route == "assets" && r.Method == http.MethodPost && h.Encrypted:
+		s.uploadSealed(w, r, hm)
 	case route == "assets" && r.Method == http.MethodPost:
 		s.upload(w, r, hm)
+	case route == "notify" && r.Method == http.MethodPost:
+		var in struct{ ID, Text string }
+		if raw, ok := jsonBody(w, r, 8192); !ok {
+			return
+		} else if json.Unmarshal(raw, &in) != nil {
+			refuse(w, 400, "invalid_argument", "not JSON")
+			return
+		}
+		if err := s.push.Notify(h, me.Account, in.ID, in.Text); err != nil {
+			code, why := push.NotifyError(err)
+			refuse(w, code, why, err.Error())
+			return
+		}
+		sendJSON(w, 200, map[string]bool{"ok": true})
 	case route == "notices" && r.Method == http.MethodGet:
 		sendJSON(w, 200, s.push.PreparedStatus(h.ID))
 	case route == "notices" && r.Method == http.MethodPut:
@@ -415,6 +436,105 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request, hm *household.Ho
 	sendJSON(w, 200, map[string]any{"id": id, "url": "/_blob/" + id, "sizeBytes": len(b), "contentType": ct})
 }
 
+/* ---------- encrypted households ---------- */
+
+var (
+	sealedName = regexp.MustCompile(`^[A-Za-z0-9_-]{22}$`)
+	sealedText = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+)
+
+// A document sealed at least as big as the largest readable one, after padding (vault.js).
+const sealedMost = store.MaxDoc*3/2 + 4096
+
+type versionError struct{ now int }
+
+func (versionError) Error() string { return "version" }
+
+// sealed keeps a document the server can't read, under its name (a keyed hash of its path).
+// Each write must be the next version of it, so an old copy can't be put back, and two devices
+// writing at once find out.
+func (s *Server) sealed(w http.ResponseWriter, r *http.Request, h account.Household, hm *household.Home) {
+	if !h.Encrypted {
+		refuse(w, 409, "not_encrypted", "This household isn't encrypted.")
+		return
+	}
+	name := r.URL.Query().Get("name")
+	raw, ok := jsonBody(w, r, sealedMost+1024)
+	if !ok {
+		return
+	}
+	var in struct {
+		Version int    `json:"version"`
+		Text    string `json:"text"`
+	}
+	if !sealedName.MatchString(name) || json.Unmarshal(raw, &in) != nil || in.Version < 1 || len(in.Text) > sealedMost || !sealedText.MatchString(in.Text) {
+		refuse(w, 400, "invalid_argument", "not a sealed document")
+		return
+	}
+	data, _ := json.Marshal(struct {
+		V    int    `json:"v"`
+		Text string `json:"text"`
+	}{in.Version, in.Text})
+	_, t, err := hm.PutIf("sealed/"+name, data, func(old json.RawMessage) error {
+		var was struct{ V int }
+		if old != nil {
+			_ = json.Unmarshal(old, &was)
+		}
+		if in.Version != was.V+1 {
+			return versionError{was.V}
+		}
+		return nil
+	})
+	var ve versionError
+	switch {
+	case errors.As(err, &ve):
+		sendJSON(w, 409, map[string]any{"code": "version", "message": "Someone changed this first.", "version": ve.now})
+	case err != nil:
+		refuse(w, 507, "quota_exceeded", err.Error())
+	default:
+		sendJSON(w, 200, map[string]any{"ok": true, "t": t})
+	}
+}
+
+// uploadSealed keeps a photo the server can't read. The device picks its id, which the
+// sealed photo is tied to.
+func (s *Server) uploadSealed(w http.ResponseWriter, r *http.Request, hm *household.Home) {
+	if contentType(r) != "application/octet-stream" {
+		refuse(w, 415, "unsupported_type", "This household is encrypted: photos are sealed first. Reload Vesta.")
+		return
+	}
+	id := r.URL.Query().Get("id")
+	if !blobID.MatchString(id) {
+		refuse(w, 400, "invalid_argument", "bad photo id")
+		return
+	}
+	b, ok := body(w, r, maxAsset)
+	if !ok {
+		return
+	}
+	if len(b) == 0 {
+		refuse(w, 400, "invalid_request", "empty")
+		return
+	}
+	path := filepath.Join(hm.Assets, id+sealedExt)
+	if _, err := os.Stat(path); err == nil {
+		refuse(w, 409, "exists", "that photo id is taken")
+		return
+	}
+	err := os.MkdirAll(hm.Assets, 0o755)
+	if err == nil {
+		err = statefile.WriteAtomic(path, b, 0o644)
+	}
+	if err != nil {
+		log.Println("photo not saved:", err)
+		refuse(w, 500, "unavailable", "could not save the photo")
+		return
+	}
+	sendJSON(w, 200, map[string]any{"id": id, "url": "/_blob/" + id, "sizeBytes": len(b), "contentType": "application/octet-stream"})
+}
+
+const sealedExt = ".bin"
+
 // blob serves a photo from any of the person's households.
 func (s *Server) blob(w http.ResponseWriter, me account.Session, id string) {
 	if blobID.MatchString(id) {
@@ -424,7 +544,7 @@ func (s *Server) blob(w http.ResponseWriter, me account.Session, id string) {
 			if err != nil {
 				continue
 			}
-			for ct, ext := range imageExt {
+			for ct, ext := range withSealed {
 				b, err := os.ReadFile(filepath.Join(hm.Assets, id+ext))
 				if err != nil {
 					continue
@@ -462,6 +582,7 @@ func (s *Server) static(w http.ResponseWriter, name string) {
 		b = appScripts.ReplaceAll(b, nil)
 		b = bytes.Replace(b, []byte("</body>"), []byte(`<script src="argon2.umd.min.js"></script>
 <script src="keys.js"></script>
+<script src="vault.js"></script>
 <script src="auth.js"></script>
 </body>`), 1)
 	}

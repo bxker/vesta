@@ -148,7 +148,7 @@ func TestStaticFiles(t *testing.T) {
 	f := testkit.Setup(t)
 	page := f.Want(200, f.Do("GET", "/", "", ""))
 	for _, s := range []string{`<link rel="manifest" href="manifest.webmanifest">`, `<link rel="apple-touch-icon" href="icon-180.png">`,
-		"<script src=\"argon2.umd.min.js\"></script>\n<script src=\"keys.js\"></script>\n<script src=\"auth.js\"></script>\n</body>"} {
+		"<script src=\"argon2.umd.min.js\"></script>\n<script src=\"keys.js\"></script>\n<script src=\"vault.js\"></script>\n<script src=\"auth.js\"></script>\n</body>"} {
 		if !strings.Contains(page, s) {
 			t.Error("page lacks", s)
 		}

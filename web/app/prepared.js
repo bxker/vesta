@@ -1,6 +1,7 @@
 // Prepares this household's reminders on this device, about 60 days ahead, and sends them to
-// the server sealed (notices.js), whenever they change and at least once a day. For now the
-// server still sends its own reminders, and checks these against them. Self-hosted only.
+// the server sealed (notices.js), whenever they change and at least once a day. In an encrypted
+// household they are the only reminders. In a readable one the server still sends its own, and
+// checks these against them. Self-hosted only.
 'use strict';
 (() => {
   const H = VESTA.household, BASE = '/api/h/' + H.id + '/notices', DAY = 86400000, AHEAD = 60;
@@ -42,9 +43,10 @@
     let t;
     if (!s.zone) t = 'This server’s time zone isn’t set, so devices can’t prepare reminders yet.';
     else if (!s.until) t = S.failed ? 'This device couldn’t prepare reminders. It tries again in a minute.' : 'Preparing reminders on this device…';
-    else t = `Your devices also prepare reminders, sealed so the server can’t read them. They’re ready until ${when(s.until - 1)}: open Vesta on any device before then to keep them coming.` + (S.failed ? ' This device couldn’t update them just now.' : '');
+    else t = `Your devices ${H.encrypted ? '' : 'also '}prepare reminders, sealed so the server can’t read them. They’re ready until ${when(s.until - 1)}: open Vesta on any device before then to keep them coming.` + (S.failed ? ' This device couldn’t update them just now.' : '');
+    if (H.encrypted) t = 'This household is encrypted: the server keeps everything sealed, and can’t read it. ' + t;
     let c = '';
-    if (s.compare) {
+    if (s.compare && !H.encrypted) {
       const x = s.compare, off = x.serverOnly + x.phoneOnly;
       c = `<p class="note">The server still sends its own, and checks these against them. Since ${when(x.since)}: ${x.same} the same, ${off} different.</p>`;
       if (x.recent.length) c += `<ul class="note">${x.recent.slice(-3).reverse().map(d => `<li>${at(d.at)}, for ${who(d.person)}: only ${d.only === 'server' ? 'the server’s' : 'the devices’'}</li>`).join('')}</ul>`;

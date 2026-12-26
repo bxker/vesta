@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -144,4 +145,66 @@ func TestTheTestBringsAPreparedNotice(t *testing.T) {
 	if m.Sealed.H != f.HID || !strings.HasPrefix(m.Sealed.ID, "anasxx") || m.Sealed.Text != "c2VhbGVk" {
 		t.Errorf("%+v", m.Sealed)
 	}
+}
+
+// sealedOut lists what was sent since the last call, as "device: which notice".
+func (o *outbox) sealedOut(t *testing.T, phones map[string]phone) []string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	var out []string
+	for _, s := range o.sent {
+		name := strings.TrimPrefix(s.req.URL.Path, "/")
+		var m struct {
+			Title, Body string
+			Sealed      struct{ ID string }
+		}
+		if err := json.Unmarshal([]byte(phones[name].open(t, s.body)), &m); err != nil {
+			t.Fatal(err)
+		}
+		if m.Title != "Vesta" || m.Body == "" {
+			t.Errorf("what shows if it can't be opened: %q / %q", m.Title, m.Body)
+		}
+		out = append(out, name+": "+strings.TrimRight(m.Sealed.ID, "x"))
+	}
+	o.sent = nil
+	return out
+}
+
+// An encrypted household's reminders are the ones its devices prepared, and only those.
+func TestEncryptedHouseholdsGetTheDevicesNotices(t *testing.T) {
+	testkit.InZone(t, "America/New_York")
+	f, o, phones := pushSetupIn(t, true)
+	at := func(c string) time.Time { return testkit.At(t, "2027-01-04", c) }
+	f.Want(200, f.Do("PUT", f.API("notices"), testkit.JSON, noticeSet(at("00:00"), at("00:00").AddDate(0, 0, 60),
+		notice("ambens", at("08:00"), "ben"), notice("amanas", at("08:00"), "ana"),
+		notice("dentist", at("14:30"), "ana,"),
+		strings.Replace(notice("nudge", at("18:00"), "*"), `"nudge":false`, `"nudge":true`, 1))))
+	tick := func(c string) []string { f.Push.Tick(context.Background(), at(c)); return o.sealedOut(t, phones) }
+	testkit.Equal(t, tick("07:59"))
+	got := tick("08:00")
+	slices.Sort(got)
+	testkit.Equal(t, got, "ana: amanas", "ben: ambens")
+	testkit.Equal(t, tick("08:00"))
+	testkit.Equal(t, tick("14:30"), "ana: dentist")
+	f.Push.Forget(false) // as if the state were lost: what was sent is still known
+	testkit.Equal(t, tick("14:31"))
+	got = tick("18:00")
+	slices.Sort(got)
+	testkit.Equal(t, got, "ana: nudge", "ben: nudge")
+}
+
+// In an encrypted household the device that made a change says what it was, sealed.
+func TestDevicesSendChangesByOthers(t *testing.T) {
+	f, o, phones := pushSetupIn(t, true)
+	body := `{"id":"` + strings.Repeat("c", 22) + `","text":"c2VhbGVk"}`
+	f.Want(200, f.Do("POST", f.API("notify"), testkit.JSON, body))
+	testkit.Equal(t, o.sealedOut(t, phones), "ben: "+strings.Repeat("c", 22))
+	f.Want(429, f.Do("POST", f.API("notify"), testkit.JSON, body))
+	f.Want(400, f.Do("POST", f.API("notify"), testkit.JSON, `{"id":"`+strings.Repeat("c", 22)+`","text":"Ana added milk"}`))
+	for _, h := range f.Accounts.All() { // readable: the server says it itself
+		if !h.Encrypted {
+			f.HID = h.ID
+		}
+	}
+	f.Want(409, f.Do("POST", f.API("notify"), testkit.JSON, body))
 }

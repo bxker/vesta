@@ -161,6 +161,11 @@ func (s *Server) auth(w http.ResponseWriter, r *http.Request, route string) {
 			Household account.NewHousehold `json:"household"`
 		}
 		if read(w, r, &in) {
+			// The first household is whatever data is already here: that stays readable until
+			// it is moved (#20).
+			if first, err := s.homes.Get(account.Household{}); err != nil || first.Count() > 0 {
+				in.Household.Encrypted = false
+			}
 			entered(s.accounts.Setup(in.Code, in.Signup, in.Household, device))
 		}
 		return

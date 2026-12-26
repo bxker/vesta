@@ -55,7 +55,7 @@ ${b ? `<div class="bar p1" style="height:10px"><span style="width:${Math.min(100
  else if (panel === 'notes') body = `<h2><span>Notes</span><span class="saved" id="saved-${p.id}"></span></h2>
  ${rte('proj-' + p.id, p.notes, { label: trip ? 'Trip notes' : 'Project notes', ph: trip ? 'Ideas, confirmation numbers, places to eat…' : 'Measurements, decisions, links to products…' })}
  <h2><span>Photos</span><small>${(p.photos || []).length}</small></h2>
-<div class="photos">${(p.photos || []).map(id => `<div><img src="/_blob/${encodeURIComponent(id)}" alt="Project photo" loading="lazy" onerror="this.style.visibility='hidden'"><button type="button" data-act="photo-del" data-id="${p.id}" data-q="${esc(id)}" aria-label="Remove photo">${icon('x')}</button></div>`).join('')}<label class="addphoto filebtn" style="aspect-ratio:1;border-radius:16px">${icon('photo', 26)}<span style="font-size:14px">Add photos</span><input type="file" accept="image/*" multiple data-upload="${p.id}"></label></div>
+<div class="photos">${(p.photos || []).map(id => `<div><img ${photoSrc(id)} alt="Project photo" loading="lazy" onerror="this.style.visibility='hidden'"><button type="button" data-act="photo-del" data-id="${p.id}" data-q="${esc(id)}" aria-label="Remove photo">${icon('x')}</button></div>`).join('')}<label class="addphoto filebtn" style="aspect-ratio:1;border-radius:16px">${icon('photo', 26)}<span style="font-size:14px">Add photos</span><input type="file" accept="image/*" multiple data-upload="${p.id}"></label></div>
 `;
  else body = `${trip ? tripPlans(p) : ''}
  <h2><span>Tasks</span><small>${ts.filter(k => !k.done).length} open</small></h2>
@@ -310,6 +310,8 @@ ${days.length ? days.slice(0, 30).map(d => section(dayLabel(d), log.filter(e => 
 }
 
 /* ================= Family & settings ================= */
+// A photo's source. In an encrypted household the data layer opens it (claude-shim.js).
+const photoSrc = id => typeof VESTA !== 'undefined' && VESTA.household && VESTA.household.encrypted ? `data-sealed="${esc(id)}"` : `src="/_blob/${encodeURIComponent(id)}"`;
 function viewFamily() {
  return `<h1 id="screen-title" tabindex="-1">Family & settings</h1><p class="lede">Names, colours and shapes show who each thing is for, everywhere in the app.</p>
 <form data-form="family" autocomplete="off"><label class="field"><span>Home name</span><input type="text" name="home" value="${esc(HOME.name || '')}" maxlength="40"></label>
