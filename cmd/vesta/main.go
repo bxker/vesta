@@ -83,16 +83,9 @@ func run() error {
 		return err
 	}
 	dataDir := env("DATA_DIR", "/data")
-	var bk *backup.Backups
-	if dir := os.Getenv("VESTA_BACKUP_DIR"); dir != "" {
-		bk = backup.New(dir, dataDir)
-		if err := bk.Restore(os.Getenv("VESTA_RESTORE"), time.Now()); err != nil {
-			return fmt.Errorf("restore: %w", err)
-		}
-		// Not a reason to stay down: the nightly one tries again, and shows if it fails too.
-		if err := bk.BeforeUpdate(version, time.Now()); err != nil {
-			log.Println("backup before the update failed:", err)
-		}
+	bk, err := startupBackups(dataDir)
+	if err != nil {
+		return err
 	}
 	accounts, err := account.Open(dataDir)
 	if err != nil {
@@ -145,4 +138,21 @@ func run() error {
 		log.Println("push state not saved:", e)
 	}
 	return errors.Join(err, accounts.Flush(), homes.Flush())
+}
+
+// Recovery depends only on the data volume, even if backup settings changed.
+func startupBackups(dataDir string) (*backup.Backups, error) {
+	dir := os.Getenv("VESTA_BACKUP_DIR")
+	bk := backup.New(dir, dataDir)
+	if err := bk.Restore(os.Getenv("VESTA_RESTORE"), time.Now()); err != nil {
+		return nil, fmt.Errorf("restore: %w", err)
+	}
+	if dir == "" {
+		return nil, nil
+	}
+	// Not a reason to stay down: the nightly one tries again, and shows if it fails too.
+	if err := bk.BeforeUpdate(version, time.Now()); err != nil {
+		log.Println("backup before the update failed:", err)
+	}
+	return bk, nil
 }

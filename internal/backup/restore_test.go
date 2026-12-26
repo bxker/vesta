@@ -108,3 +108,16 @@ func TestRestoreConfinesPhotos(t *testing.T) {
 		t.Fatal("wrote outside data directory")
 	}
 }
+
+func TestSafetyCopiesSameSecond(t *testing.T) {
+	b := restoreFixture(t)
+	mustOK(t, b.Restore(restoreLabel, restoreTime))
+	mustOK(t, b.Restore("", restoreTime))
+	putFile(t, b.data, "db.json", `{"changed":true}`)
+	mustOK(t, b.Restore(restoreLabel, restoreTime))
+	if len(b.labels()) != 3 {
+		t.Fatalf("safety archive overwritten: %v", b.labels())
+	}
+	mustOK(t, b.Restore("2027-01-06-before-restore-120000", restoreTime))
+	wantFile(t, b.data, "db.json", `{"generation":"original"}`)
+}

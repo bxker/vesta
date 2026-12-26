@@ -28,8 +28,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/bxker/vesta/internal/statefile"
 )
 
 const (
@@ -81,11 +79,19 @@ func (b *Backups) write(label string) error {
 		return err
 	}
 	tmp := b.path(label) + ".tmp"
-	defer os.Remove(tmp)
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_RDWR|os.O_TRUNC, 0o600)
+	// Unlink an interrupted attempt rather than truncating an existing inode.
+	if exists, err := regularAt(b.dir, filepath.Base(tmp)); err != nil {
+		return err
+	} else if exists {
+		if err := os.Remove(tmp); err != nil {
+			return err
+		}
+	}
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_RDWR|os.O_EXCL, 0600)
 	if err != nil {
 		return err
 	}
+	defer os.Remove(tmp)
 	defer f.Close()
 	zw := gzip.NewWriter(f)
 	tw := tar.NewWriter(zw)
@@ -168,26 +174,47 @@ func copyPhotos(from, to string) error {
 	}
 	for _, name := range names {
 		src, dst := filepath.Join(from, name), filepath.Join(to, name)
-		if st, err := os.Stat(dst); err == nil {
-			if !st.Mode().IsRegular() {
-				return fmt.Errorf("%s is not a regular file", dst)
-			}
-			continue
-		} else if !errors.Is(err, fs.ErrNotExist) {
+		exists, err := regularAt(to, name)
+		if err != nil {
 			return err
 		}
-		raw, err := os.ReadFile(src)
-		if err == nil {
-			err = os.MkdirAll(filepath.Dir(dst), 0o755)
+		if exists {
+			continue
 		}
-		if err == nil {
-			err = statefile.WriteAtomic(dst, raw, 0o644)
-		}
-		if err != nil {
+		if err := backupPhoto(src, dst); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// Safety copies can include large photos. Keep only a copy buffer in memory.
+func backupPhoto(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	dir := filepath.Dir(dst)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, ".vesta-photo-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = io.Copy(f, in)
+	if err == nil {
+		err = f.Sync()
+	}
+	if err = errors.Join(err, f.Close()); err != nil {
+		return err
+	}
+	if err := os.Rename(f.Name(), dst); err != nil {
+		return err
+	}
+	return syncDir(dir)
 }
 
 // prune deletes archives older than backupDays, going by the date in their names.
@@ -288,79 +315,6 @@ func (b *Backups) BeforeUpdate(version string, now time.Time) error {
 		return err // a new install has nothing to back up
 	}
 	return b.make(now.Format(time.DateOnly)+"-before-"+version, now)
-}
-
-// Restore puts a backup back, once: restored.txt remembers which, so a restart with the same
-// setting doesn't undo what changed since. The data being replaced is backed up first.
-func (b *Backups) Restore(label string, now time.Time) error {
-	marker := filepath.Join(b.data, "restored.txt")
-	if label == "" {
-		if err := os.Remove(marker); !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		return nil
-	}
-	if done, err := os.ReadFile(marker); err == nil && string(done) == label {
-		return nil
-	}
-	name := "vesta-" + label + ".tar.gz"
-	if !backupName.MatchString(name) {
-		return fmt.Errorf("%q is not a backup: use its name without vesta- and .tar.gz", label)
-	}
-	f, err := os.Open(b.path(label))
-	if errors.Is(err, fs.ErrNotExist) {
-		f, err = os.Open(b.oldPath(label))
-	}
-	if errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("there is no backup %s; there are: %s", label, strings.Join(b.labels(), ", "))
-	}
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
-	// Read all of it before changing anything.
-	type file struct {
-		mode fs.FileMode
-		data []byte
-	}
-	next := map[string]file{}
-	err = eachFile(f, func(h *tar.Header, r io.Reader) error {
-		if h.Typeflag != tar.TypeReg || !dataFile.MatchString(h.Name) {
-			return fmt.Errorf("unexpected file %q", h.Name)
-		}
-		raw, err := io.ReadAll(r)
-		next[h.Name] = file{fs.FileMode(h.Mode).Perm(), raw}
-		return err
-	})
-	if err != nil {
-		return fmt.Errorf("%s: %w", name, err)
-	}
-	if err := b.make(now.Format("2006-01-02-before-restore-150405"), now); err != nil {
-		return fmt.Errorf("backing up the current data first: %w", err)
-	}
-	current, err := files(b.data, dataFile)
-	if err != nil {
-		return err
-	}
-	for name, f := range next {
-		dst := filepath.Join(b.data, name)
-		if err := cmp.Or(os.MkdirAll(filepath.Dir(dst), 0o755), statefile.WriteAtomic(dst, f.data, f.mode)); err != nil {
-			return err
-		}
-	}
-	for _, name := range current {
-		if _, keep := next[name]; !keep {
-			if err := os.Remove(filepath.Join(b.data, name)); err != nil {
-				return err
-			}
-		}
-	}
-	if err := copyPhotos(filepath.Join(b.dir, "photos"), b.data); err != nil {
-		return err
-	}
-	log.Printf("restored %s", name)
-	return statefile.WriteAtomic(marker, []byte(label), 0o644)
 }
 
 func (b *Backups) labels() []string {
