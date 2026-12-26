@@ -15,7 +15,7 @@
   "size": "standard",
   "mode": "fallback",
   "delivery": "normal",
-  "stage": "document",
+  "stage": "deliver",
   "gates": {
     "spec": "approved",
     "plan": "approved",
@@ -42,10 +42,15 @@
           "specs/055-backup-photo-retry/state.json",
           "specs/055-backup-photo-retry/verify-merged.md",
           "specs/056-recoverable-restore/log.md",
+          "specs/056-recoverable-restore/measure-ticket.md",
           "specs/056-recoverable-restore/plan.md",
+          "specs/056-recoverable-restore/pr-body.md",
           "specs/056-recoverable-restore/spec.md",
           "specs/056-recoverable-restore/state.json",
-          "specs/056-recoverable-restore/ticket.md"
+          "specs/056-recoverable-restore/ticket-comment.md",
+          "specs/056-recoverable-restore/ticket.md",
+          "specs/056-recoverable-restore/verify.md",
+          "specs/living/backups.md"
         ]
       },
       {
@@ -70,9 +75,25 @@
       },
       {
         "level": "medium",
+        "class": "doc-code",
+        "why": "changes docs beyond plain prose: code, commands, config, links or HTML that people copy",
+        "paths": [
+          "README.md"
+        ]
+      },
+      {
+        "level": "medium",
         "class": "large",
-        "why": "1474 changed lines in 18 files (low stops at 400 lines and 25 files)",
+        "why": "1765 changed lines in 24 files (low stops at 400 lines and 25 files)",
         "paths": []
+      },
+      {
+        "level": "low",
+        "class": "docs",
+        "why": "documentation",
+        "paths": [
+          "README.md"
+        ]
       },
       {
         "level": "low",
@@ -87,7 +108,7 @@
         ]
       }
     ],
-    "files": 18,
+    "files": 24,
     "source": "diff"
   },
   "commands": {
@@ -234,7 +255,8 @@
       "plan": "2026-12-26T21:49:53Z",
       "implement": "2026-12-26T22:44:19Z",
       "verify": "2026-12-26T22:49:23Z",
-      "document": "2026-12-26T22:51:30Z"
+      "document": "2026-12-26T22:51:30Z",
+      "deliver": "2026-12-26T22:52:53Z"
     },
     "gates": {
       "spec": {
@@ -244,6 +266,9 @@
       "plan": {
         "presented_at": "2026-12-26T21:50:40Z",
         "approved_at": "2026-12-26T22:44:19Z"
+      },
+      "deliver": {
+        "presented_at": "2026-12-26T22:52:58Z"
       }
     },
     "gate_rework": {
