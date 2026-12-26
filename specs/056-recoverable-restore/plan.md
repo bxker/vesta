@@ -1,6 +1,6 @@
 # Plan: Recover interrupted restores before serving data
 
-Spec: [spec.md](spec.md) · Status: draft
+Spec: [spec.md](spec.md) · Status: approved
 
 ## Callouts
 - **New dependencies:** none. Go standard library only.
@@ -27,26 +27,26 @@ On every startup, check for pending work before opening stores, changing restore
 Use temporary volumes and deterministic faults across preparation, publication, each install/removal, marker writing and cleanup. Restart with fresh objects, change or clear configuration and interrupt recovery again. Compare bytes and reopen stores. Exercise the original safety archive, same-second collisions, sealed fixtures, Pino names, large input and undo-after-success behavior. Run make test, uncached race tests, build, vet, lint, formatting and module checks.
 
 ## Tasks
-- [ ] **T1** [agent: brainrc-test-writer] Capture the blocked-photo regression and unsafe archive cases with disposable fixtures
+- [x] **T1** [agent: brainrc-test-writer] Capture the blocked-photo regression and unsafe archive cases with disposable fixtures
   - files: `internal/backup/restore_test.go`
   - criteria: AC1, AC5
   - review: each
-- [ ] **T2** [agent: brainrc-implementer] Stream and validate staged records and photos without changing live files
+- [x] **T2** [agent: brainrc-implementer] Stream and validate staged records and photos without changing live files
   - files: `internal/backup/stage.go`, `internal/backup/stage_test.go`, `internal/backup/backup.go`
   - criteria: AC1, AC5, AC6
   - review: each
   - after: T1
-- [ ] **T3** [agent: brainrc-implementer] Publish a recoverable manifest and replay installs, removals and completion safely
+- [x] **T3** [agent: brainrc-implementer] Publish a recoverable manifest and replay installs, removals and completion safely
   - files: `internal/backup/recovery.go`, `internal/backup/recovery_test.go`
   - criteria: AC2, AC3, AC4, AC5
   - review: each
   - after: T2
-- [ ] **T4** [agent: brainrc-implementer] Wire Restore to staging and replay, preserve unique safety copies and handle startup with backups disabled
+- [x] **T4** [agent: brainrc-implementer] Wire Restore to staging and replay, preserve unique safety copies and handle startup with backups disabled
   - files: `internal/backup/backup.go`, `internal/backup/restore.go`, `internal/backup/restore_test.go`, `cmd/vesta/main.go`, `cmd/vesta/main_test.go`
   - criteria: AC1, AC2, AC3, AC4, AC5
   - review: each
   - after: T3
-- [ ] **T5** [agent: brainrc-implementer] Exercise repeated interruptions, restart matrix, compatibility and memory with integrated fixtures
+- [x] **T5** [agent: brainrc-implementer] Exercise repeated interruptions, restart matrix, compatibility and memory with integrated fixtures
   - files: `internal/backup/interrupt_test.go`, `internal/backup/restore_test.go`, `internal/backup/recovery.go`, `internal/backup/restore.go`
   - criteria: AC1, AC2, AC3, AC4, AC5, AC6
   - review: each

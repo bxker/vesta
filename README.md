@@ -64,9 +64,18 @@ VESTA_RESTORE=2027-01-04                  # vesta-2027-01-04.tar.gz
 VESTA_RESTORE=2027-01-04-before-1.3.0     # the data as the version before 1.3.0 left it
 ```
 
-It first backs up the data it replaces (`…-before-restore-<time>`), and restores only once, so a
-restart doesn't undo newer changes. Remove the setting afterwards. If there is no such backup, Vesta
-doesn't start, and its log lists the ones there are.
+Leave room on the data volume for the expanded JSON files and missing photos, and on the
+backup volume for a safety copy of the data being replaced (`…-before-restore-<time>`).
+Vesta adds a suffix if the name is taken. A restore runs once, so restarting with the same
+setting preserves later edits. Remove the setting afterwards. If the requested backup is
+missing, Vesta stops and lists the available backups in its log.
+
+If installation is interrupted, Vesta finishes it before opening household data, even if you
+removed the restore or backup settings. If startup stops, preserve both volumes including
+hidden directories, fix any space or permission problem and restart the same version.
+**Do not downgrade or delete `.vesta-restore-pending` while recovery is pending.** If staged
+files are damaged, keep the instance offline and restore a known good copy into a fresh
+data directory.
 
 ## Accounts
 
