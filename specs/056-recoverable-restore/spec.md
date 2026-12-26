@@ -1,6 +1,6 @@
 # Spec: Recover interrupted Vesta restores
 
-Ticket: gh:56 · Size: standard · Status: draft
+Ticket: gh:56 · Size: standard · Status: approved
 
 ## Problem
 A failed photo copy can leave replacement records on disk before a restore finishes.

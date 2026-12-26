@@ -15,9 +15,9 @@
   "size": "standard",
   "mode": "fallback",
   "delivery": "normal",
-  "stage": "spec",
+  "stage": "plan",
   "gates": {
-    "spec": "pending",
+    "spec": "approved",
     "plan": "pending",
     "deliver": "pending"
   },
@@ -78,7 +78,115 @@
     "plan": null,
     "baseline_failures": []
   },
-  "tasks": [],
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Capture the blocked-photo regression and unsafe archive cases with disposable fixtures",
+      "agent": "brainrc-test-writer",
+      "status": "pending",
+      "attempts": 0,
+      "files": [
+        "internal/backup/restore_test.go"
+      ],
+      "criteria": [
+        "AC1",
+        "AC5"
+      ],
+      "review": "each"
+    },
+    {
+      "id": "T2",
+      "title": "Stream and validate staged records and photos without changing live files",
+      "agent": "brainrc-implementer",
+      "status": "pending",
+      "attempts": 0,
+      "files": [
+        "internal/backup/stage.go",
+        "internal/backup/stage_test.go",
+        "internal/backup/backup.go"
+      ],
+      "criteria": [
+        "AC1",
+        "AC5",
+        "AC6"
+      ],
+      "review": "each",
+      "after": [
+        "T1"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "Publish a recoverable manifest and replay installs, removals and completion safely",
+      "agent": "brainrc-implementer",
+      "status": "pending",
+      "attempts": 0,
+      "files": [
+        "internal/backup/recovery.go",
+        "internal/backup/recovery_test.go"
+      ],
+      "criteria": [
+        "AC2",
+        "AC3",
+        "AC4",
+        "AC5"
+      ],
+      "review": "each",
+      "after": [
+        "T2"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "Wire Restore to staging and replay, preserve unique safety copies and handle startup with backups disabled",
+      "agent": "brainrc-implementer",
+      "status": "pending",
+      "attempts": 0,
+      "files": [
+        "internal/backup/backup.go",
+        "internal/backup/restore.go",
+        "internal/backup/restore_test.go",
+        "cmd/vesta/main.go",
+        "cmd/vesta/main_test.go"
+      ],
+      "criteria": [
+        "AC1",
+        "AC2",
+        "AC3",
+        "AC4",
+        "AC5"
+      ],
+      "review": "each",
+      "after": [
+        "T3"
+      ]
+    },
+    {
+      "id": "T5",
+      "title": "Exercise repeated interruptions, restart matrix, compatibility and memory with integrated fixtures",
+      "agent": "brainrc-implementer",
+      "status": "pending",
+      "attempts": 0,
+      "files": [
+        "internal/backup/interrupt_test.go",
+        "internal/backup/restore_test.go",
+        "internal/backup/recovery.go",
+        "internal/backup/restore.go"
+      ],
+      "criteria": [
+        "AC1",
+        "AC2",
+        "AC3",
+        "AC4",
+        "AC5",
+        "AC6"
+      ],
+      "review": "each",
+      "after": [
+        "T4"
+      ]
+    }
+  ],
   "blocked": null,
   "budget": {
     "minutes": 240,
@@ -88,11 +196,16 @@
     "started_at": "2026-12-26T20:25:21Z",
     "stage_started_at": {
       "intake": "2026-12-26T20:25:21Z",
-      "spec": "2026-12-26T20:25:22Z"
+      "spec": "2026-12-26T20:25:22Z",
+      "plan": "2026-12-26T21:49:53Z"
     },
     "gates": {
       "spec": {
-        "presented_at": "2026-12-26T20:25:50Z"
+        "presented_at": "2026-12-26T20:25:50Z",
+        "approved_at": "2026-12-26T21:49:53Z"
+      },
+      "plan": {
+        "presented_at": "2026-12-26T21:50:40Z"
       }
     },
     "gate_rework": {
