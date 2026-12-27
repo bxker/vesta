@@ -186,7 +186,7 @@ ${email()}${newPw('Password')}${hasData ? '' : names()}${submit('Create account'
     try { if (window.VESTA_PUSH) await VESTA_PUSH.drop(); } catch (e) {}
     try { await VESTA.api('auth/logout', {}); } catch (e) { if (e.status !== 401) throw e; }
     await Keys.forget();
-    for (const k of ['vesta.household', 'vesta.ui', 'vesta.me', 'vesta.local']) store.set(k, null);
+    for (const k of ['vesta.household', 'vesta.ui', 'vesta.me', 'vesta.local', 'vesta.weather']) store.set(k, null);
     location.replace('/');
   };
 

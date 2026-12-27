@@ -43,7 +43,9 @@ var (
 	tailnet    = regexp.MustCompile(`^([a-z0-9-]+)\.[a-z0-9-]+\.ts\.net$`)
 )
 
-const csp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'"
+// The weather on Today comes from Open-Meteo, asked by the device itself, so the server never
+// learns where anyone is (web/app/views1.js).
+const csp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-ancestors 'none'"
 
 // Server answers every request.
 type Server struct {

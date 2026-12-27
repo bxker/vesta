@@ -156,6 +156,11 @@ func TestStaticFiles(t *testing.T) {
 	if strings.Contains(page, `src="core.js"`) {
 		t.Error("the app loads before anyone signs in")
 	}
+	// The page may talk to its own server and, for the weather on Today, to Open-Meteo only.
+	csp := f.Do("GET", "/", "", "").Header().Get("Content-Security-Policy")
+	if !strings.Contains(csp, "connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com;") {
+		t.Error("connect-src:", csp)
+	}
 	if ct := f.Do("GET", "/manifest.webmanifest", "", "").Header().Get("Content-Type"); ct != "application/manifest+json" {
 		t.Error(ct)
 	}
