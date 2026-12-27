@@ -59,8 +59,8 @@ because the way back starts at another site. The session's own cookie stays `Str
 
 `keys.js` makes and opens keys, and `vault.js` is the encrypted form of the data (not used yet). `auth.js` signs in and then loads the rest. `claude-shim.js` is the
 data layer (`claude.use('db')` and so on; the name is from the Claude artifact Vesta began as),
-`core.js` the state, `views*.js`, `search.js` and `sheets.js` what is shown, `actions.js` what a tap does, and
-`account.js` the account part of the settings.
+`core.js` the state, `views*.js`, `notes.js`, `search.js` and `sheets.js` what is shown, `actions.js` what a tap does, and
+`account.js` the account part of the settings. Notes keep their own styles in `notes.css`.
 
 `argon2.umd.min.js` is the one outside piece, unchanged from
 [hash-wasm](https://github.com/Daninet/hash-wasm) 4.13.0 (MIT), since browsers have no Argon2id.

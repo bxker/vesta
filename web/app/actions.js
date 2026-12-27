@@ -16,7 +16,7 @@ const go = (v, id) => { const h = '#' + v + (id ? '-p-' + id : ''); if (location
 function openRec(id) {
  const r = R.get(id); if (!r) { toast('That was deleted.'); return; }
  closePicker();
- if (r.type === 'page') { closeSheet(); go('pages', id); }
+ if (r.type === 'page' || r.type === 'folder') { closeSheet(); go('pages', id); }
  else if (r.type === 'project') { closeSheet(); go('projects', id); }
  else if (r.type === 'trip') { closeSheet(); go('trips', id); }
  else if (r.type === 'pack') { closeSheet(); go('trips', r.trip); }
@@ -96,6 +96,7 @@ const csvCell = v => { v = Array.isArray(v) ? v.map(x => person(x) ? pName(x) : 
 /* ================= actions ================= */
 function act(a, el) {
  const id = el.dataset.id;
+ if (typeof NOTES_ACT !== 'undefined' && NOTES_ACT[a]) { NOTES_ACT[a](el, id); return; } // notes.js
  switch (a) {
   case 'nav':
    closeSheet();
@@ -243,21 +244,6 @@ function act(a, el) {
   case 'pack-basics': { PACK_BASICS.forEach((t, i) => put({ id: uid('pk'), type: 'pack', trip: id, title: t, done: false, who: [], order: Date.now() + i }, false)); logAct('added', R.get(id), 'Packing basics'); break; }
   /* pages */
   case 'context-note': if (R.has(id)) sheetContextNote(R.get(id)); break;
-  case 'new-page': {
-   closeSheet();
-   if (U.pfolder === 'attached') U.pfolder = 'all';
-   U.ptag = U.pq = '';
-   saveUi();
-   const fo = U.pfolder && U.pfolder !== 'all' && U.pfolder !== 'none' && folders().some(f => f.id === U.pfolder) ? U.pfolder : ''; const p = put({ id: uid('pg'), type: 'page', title: '', body: '', icon: 'page', folder: fo, createdAt: Date.now(), links: [] }, 'added'); go('pages', p.id); setTimeout(() => { const t = $('ptitle'); if (t) t.focus(); }, 50); break; }
-  case 'pfolder': U.pfolder = id; U.ptag = null; saveUi(); render(); break;
-  case 'ptag': U.ptag = U.ptag === id ? null : id; render(); break;
-  case 'ptag-open': U.ptag = id; U.pfolder = 'all'; U.pq = ''; go('pages'); break;
-  case 'pview': U.pview = id; saveUi(); render(); break;
-  case 'psort': U.psort = U.psort === 'title' ? 'edited' : 'title'; render(); break;
-  case 'folder-new': case 'folder-edit': sheetFolder(a === 'folder-edit' ? id : null); break;
-  case 'folder-del': { const f = (HOME.folders || []).find(x => x.id === id); if (!f) break; const inIt = pages().filter(p => p.folder === id); const h = JSON.parse(JSON.stringify(HOME)); h.folders = h.folders.filter(x => x.id !== id); inIt.forEach(p => patch(p.id, { folder: '' }, false)); saveHome(h, 'edited'); U.pfolder = 'all'; saveUi(); closeSheet(); toast(`Deleted “${f.name}”` + (inIt.length ? `. Its ${inIt.length} ${inIt.length === 1 ? 'note is' : 'notes are'} in Notes now.` : ''), () => { const h2 = JSON.parse(JSON.stringify(HOME)); h2.folders = [...(h2.folders || []), f]; inIt.forEach(p => patch(p.id, { folder: id }, false)); saveHome(h2); }); break; }
-  case 'page-icon': patch(id, { icon: el.dataset.q }, false); break;
-  case 'page-pin': { const p = R.get(id); if (p) patch(id, { pinned: !p.pinned }, 'edited', p.pinned ? 'Unpinned' : 'Pinned'); break; }
   /* links */
   case 'pick-link': { const owner = id; const ex = owner === '__form' ? [($('flinks-v') || {}).value || '', U.sheet && U.sheet.id].join(',').split(',') : [owner, ...linksOf(R.get(owner) || {})]; openPicker(ex.filter(Boolean), pid => addLinks(owner, [pid])); break; }
   case 'pick-close': closePicker(); break;
@@ -301,7 +287,6 @@ document.addEventListener('input', e => {
  if (t.id && t.id.startsWith('cap-')) capPreview(t);
  else if (t.id === 'pickq') drawPicker();
  else if (t.dataset && t.dataset.input === 'pq') { U.pq = t.value; render(); }
- else if (t.dataset && t.dataset.input === 'pfolder-move') { const fo = t.value; const p = R.get(t.dataset.id); if (p && (p.folder || '') !== fo) { patch(p.id, { folder: fo }, false); toast(fo ? 'Moved to ' + ((HOME.folders || []).find(x => x.id === fo) || {}).name : 'Moved to Notes'); } }
  else if (t.name === 'progress' && $('pout')) $('pout').textContent = t.value + '%';
  else if ((t.name === 'due' || t.name === 'waitUntil' || t.name === 'waitOn') && $('wait-warn') && t.form) { const f = t.form, w = f.waitOn && f.waitOn.value.trim() ? waitWarn(f.due.value, f.waitUntil.value) : ''; $('wait-warn').textContent = w; $('wait-warn').hidden = !w; }
 });
@@ -334,6 +319,7 @@ document.addEventListener('submit', e => {
  const v = n => (f[n] && f[n].value != null ? String(f[n].value).trim() : '');
  const s = U.sheet || {};
  const base = (pre, extra) => s.id ? R.get(s.id) : { id: uid(pre), ...extra };
+ if (typeof NOTES_FORM !== 'undefined' && NOTES_FORM[kind]) { NOTES_FORM[kind](f, v); return; } // notes.js
  switch (kind) {
   case 'capture': doCapture(f.querySelector('input')); return;
   case 'add-item': { const t = v('t'); if (!t || !U.listId) return; put({ id: uid('it'), type: 'item', list: U.listId, title: t, done: false, order: Date.now(), qty: '', section: guessSection(t) }, 'added'); const inp = $('newitem'); if (inp) { inp.value = ''; inp.focus(); } return; }
@@ -342,7 +328,6 @@ document.addEventListener('submit', e => {
   case 'quote': { const p = R.get(f.dataset.id); if (!p || !v('who')) return; patch(p.id, { quotes: [...(p.quotes || []), { id: uid('q'), who: v('who'), amt: parseMoney(v('amt')), note: v('note'), chosen: false }] }, 'edited', 'Quote from ' + v('who') + ' ' + money(parseMoney(v('amt')))); return; }
   case 'expense': { const p = R.get(f.dataset.id); if (!p || !v('label')) return; patch(p.id, { expenses: [...(p.expenses || []), { id: uid('x'), label: v('label'), amt: parseMoney(v('amt')), date: today(), by: me() }] }, 'edited', 'Spent ' + money(parseMoney(v('amt'))) + ' on ' + v('label')); return; }
   case 'pack': { const t = v('t'); if (!t) return; put({ id: uid('pk'), type: 'pack', trip: f.dataset.id, title: t, done: false, who: [], order: Date.now() }, false); $('packin').value = ''; $('packin').focus(); return; }
-  case 'folder': { const name = v('name').slice(0, 40); if (!name) return; const h = JSON.parse(JSON.stringify(HOME)); h.folders = h.folders || []; const ex = f.dataset.id && h.folders.find(x => x.id === f.dataset.id); if (ex) ex.name = name; else { const nf = { id: uid('fd'), name }; h.folders.push(nf); U.pfolder = nf.id; U.ptag = null; saveUi(); } saveHome(h, 'edited'); closeSheet(); toast(ex ? 'Renamed' : 'Folder added'); return; }
   case 'context-note': {
    const r = R.get(s.id);
    if (!r) { toast('The item was deleted.'); return; }
@@ -353,7 +338,6 @@ document.addEventListener('submit', e => {
    else toast('Note saved');
    return;
   }
-  case 'page-title': { patch(f.dataset.id, { title: v('title') || 'Untitled' }, 'edited'); f.querySelector('input').blur(); return; }
   case 'event': { if (!v('title') || !v('date')) return; const st = v('start'), en = v('end'); if (st && en && en < st) { const er = $('ferr'); er.hidden = false; er.textContent = 'The end time is before the start time.'; return; } put({ ...base('ev', { type: 'event' }), title: v('title'), date: v('date'), start: st, end: en, who: readWho(f), repeat: v('repeat'), alert: v('alert'), where: v('where'), notes: readNotes(), links: readLinks(f) }); U.calDay = v('date'); closeSheet(); toast(s.id ? 'Saved' : 'Added to ' + dayLabel(v('date'))); return; }
   case 'task': { if (!v('title')) return; const b = base('tk', { type: 'task' }), [every, unit] = v('repeat') === 'other' ? [Math.min(99, Math.max(1, Math.round(+v('every')) || 1)), v('unit')] : v('repeat') ? [+v('repeat').split(' ')[0], v('repeat').split(' ')[1]] : [0, ''];
    const due = v('due') || (v('time') || every ? today() : ''), same = b.from && (b.waitOn ? b.waitDue : b.due) === due && +b.every === every && b.unit === unit;

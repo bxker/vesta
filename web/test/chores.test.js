@@ -262,7 +262,7 @@ test('status keeps a word and a mark without colour, and motion follows the devi
 });
 
 test('on a phone, More leads to Home and its room view', () => {
-  const r = load(['core.js', 'editor.js', 'views1.js', 'views2.js', 'sheets.js', 'actions.js'], ['viewMore'], 'function viewSearch() { return ""; } window.scrollTo = () => {};');
+  const r = load(['core.js', 'editor.js', 'views1.js', 'views2.js', 'notes.js', 'sheets.js', 'actions.js'], ['viewMore'], 'function viewSearch() { return ""; } window.scrollTo = () => {};');
   assert.match(r.viewMore(), /data-v="house"[^>]*>.*?Home/s);
   assert.doesNotMatch(r.viewMore(), /data-v="chores"/);
 });
