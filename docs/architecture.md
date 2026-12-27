@@ -65,6 +65,17 @@ data layer (`claude.use('db')` and so on; the name is from the Claude artifact V
 `argon2.umd.min.js` is the one outside piece, unchanged from
 [hash-wasm](https://github.com/Daninet/hash-wasm) 4.13.0 (MIT), since browsers have no Argon2id.
 
+## The weather on Today
+
+Off until someone turns it on in Family & settings, for that device only. The device itself asks
+[Open-Meteo](https://open-meteo.com/) for the forecast (and, for a typed town, its place search),
+so Vesta's server never sees a location or the weather. The location is rounded to two decimals,
+about 1 km, and only that is kept, with the last answer, in the device's `localStorage`
+(`vesta.weather`); signing out clears it. Requests send no cookies and no referrer, but like any
+cross-origin request they carry an `Origin` header: Open-Meteo sees the device's IP address and the
+Vesta address it's served from. The server's Content-Security-Policy allows only these two
+Open-Meteo addresses besides itself. The code is `WEATHER` in `views1.js`.
+
 ## Old names
 
 Vesta was first called Eavesfold, then Pino. Two old names stay in the code on purpose:

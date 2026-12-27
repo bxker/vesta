@@ -179,8 +179,9 @@ function doCapture(inp) {
 // its location rounded to about 1 km, and keeps the location and the answer in localStorage: none
 // of it goes to Vesta's server or into the household's data.
 const WEATHER = (() => {
- const KEY = 'vesta.weather', FRESH = 30 * 60e3, API = 'https://api.open-meteo.com/v1/forecast', GEO = 'https://geocoding-api.open-meteo.com/v1/search';
- let S = {}, note = '', busy = false;
+ const KEY = 'vesta.weather', FRESH = 30 * 60e3, RETRY = 5 * 60e3, API = 'https://api.open-meteo.com/v1/forecast', GEO = 'https://geocoding-api.open-meteo.com/v1/search';
+ // gen changes whenever it's turned on or off, so an answer that arrives after that is dropped.
+ let S = {}, note = '', busy = false, gen = 0, tried = 0;
  try { S = JSON.parse(localStorage.getItem(KEY) || 'null') || {}; } catch (e) {}
  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
  const round = n => Math.round(n * 100) / 100; // two decimals: about 1 km
@@ -201,6 +202,8 @@ const WEATHER = (() => {
  // yet), the clock decides.
  function phase(now, sun) {
   const M = 45 * 60e3;
+  // Where the sun doesn't rise or set today, Open-Meteo gives the same time for both: is_day decides.
+  if (sun && sun.rise && sun.rise === sun.set && Math.abs(now - sun.rise) < 24 * 3600e3) return sun.isDay ? 'day' : 'night';
   if (sun && sun.rise && sun.set && Math.abs(now - (sun.rise + sun.set) / 2) < 16 * 3600e3) { // today's, not a stale day's
    if (Math.abs(now - sun.rise) <= M) return 'dawn';
    if (Math.abs(now - sun.set) <= M) return 'dusk';
@@ -209,13 +212,12 @@ const WEATHER = (() => {
   const h = new Date(now).getHours();
   return h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 18 ? 'day' : h >= 18 && h < 20 ? 'dusk' : 'night';
  }
- const forecastUrl = (lat, lon) => `${API}?latitude=${round(lat)}&longitude=${round(lon)}&current=weather_code,is_day&daily=sunrise,sunset&forecast_days=1&timezone=auto`;
- // Sunrise and sunset come as the place's local time; utc_offset_seconds turns them into moments.
+ const forecastUrl = (lat, lon) => `${API}?latitude=${round(lat)}&longitude=${round(lon)}&current=weather_code,is_day&daily=sunrise,sunset&forecast_days=1&timezone=auto&timeformat=unixtime`;
+ // Sunrise and sunset come as Unix seconds (timeformat=unixtime), so a clock change can't shift them.
  function parse(j) {
-  const off = (+j.utc_offset_seconds || 0) * 1000;
-  const at = s => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(s || ''); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) - off : 0; };
+  const at = v => (Number.isFinite(+v) && +v > 0 ? +v * 1000 : 0);
   const c = j.current || {}, d = j.daily || {};
-  return { code: c.weather_code ?? null, sun: { rise: at((d.sunrise || [])[0]), set: at((d.sunset || [])[0]) } };
+  return { code: c.weather_code ?? null, sun: { rise: at((d.sunrise || [])[0]), set: at((d.sunset || [])[0]), isDay: c.is_day === 1 } };
  }
  function picture(now = Date.now()) {
   if (!S.on) return '<img class="landscape" src="cottage.png" alt="">';
@@ -227,41 +229,45 @@ const WEATHER = (() => {
   if (img && img.outerHTML !== undefined) img.outerHTML = picture();
   if (U.view === 'family' && typeof render === 'function') render();
  }
+ // At most every 30 minutes; after a failed try, not again for 5 minutes, however often Today is drawn.
  async function refresh(force) {
   if (!S.on || S.lat == null || busy || typeof fetch !== 'function') return;
-  if (!force && S.at && Date.now() - S.at < FRESH) return;
-  busy = true;
+  const now = Date.now();
+  if (!force && ((S.at && now - S.at < FRESH) || (tried && now - tried < RETRY))) return;
+  const g = gen; busy = true; tried = now;
   try {
    const r = await fetch(forecastUrl(S.lat, S.lon), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
    if (!r.ok) throw new Error(r.status);
-   S.now = parse(await r.json()); S.at = Date.now(); save(); note = '';
-  } catch (e) { note = 'Couldn’t get the weather just now. The picture keeps the last one.'; }
-  busy = false; redraw();
+   const w = parse(await r.json());
+   if (g === gen) { S.now = w; S.at = Date.now(); tried = 0; save(); note = ''; }
+  } catch (e) { if (g === gen) note = 'Couldn’t get the weather just now. The picture keeps the last one.'; }
+  busy = false; if (g === gen) redraw();
  }
- function use(lat, lon, place) { S = { on: true, lat: round(lat), lon: round(lon), place }; save(); refresh(true); }
+ function use(lat, lon, place) { gen++; tried = 0; busy = false; S = { on: true, lat: round(lat), lon: round(lon), place }; save(); refresh(true); }
  function here() {
   if (!navigator.geolocation) { note = 'This device can’t share its location. Type a town instead.'; redraw(); return; }
-  note = 'Finding where you are…'; redraw();
-  navigator.geolocation.getCurrentPosition(p => use(p.coords.latitude, p.coords.longitude, ''),
-   () => { note = 'Vesta can’t use your location. Allow it in your device’s settings, or type a town instead.'; redraw(); },
+  const g = gen; note = 'Finding where you are…'; redraw();
+  navigator.geolocation.getCurrentPosition(p => { if (g === gen) use(p.coords.latitude, p.coords.longitude, ''); },
+   () => { if (g === gen) { note = 'Vesta can’t use your location. Allow it in your device’s settings, or type a town instead.'; redraw(); } },
    { enableHighAccuracy: false, maximumAge: 3600e3, timeout: 15000 });
  }
  async function town(name) {
   name = String(name || '').trim(); if (!name) return;
-  note = 'Looking for ' + name + '…'; redraw();
+  const g = gen; note = 'Looking for ' + name + '…'; redraw();
   try {
    const r = await fetch(`${GEO}?name=${encodeURIComponent(name)}&count=1&format=json`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
-   const g = ((await r.json()).results || [])[0];
-   if (!g) { note = 'Couldn’t find ' + name + '. Try a bigger town nearby.'; redraw(); return; }
-   note = ''; use(g.latitude, g.longitude, [g.name, g.admin1, g.country].filter(Boolean).join(', '));
-  } catch (e) { note = 'Couldn’t look that up just now. Try again in a moment.'; redraw(); }
+   const p = ((await r.json()).results || [])[0];
+   if (g !== gen) return;
+   if (!p) { note = 'Couldn’t find ' + name + '. Try a bigger town nearby.'; redraw(); return; }
+   note = ''; use(p.latitude, p.longitude, [p.name, p.admin1, p.country].filter(Boolean).join(', '));
+  } catch (e) { if (g === gen) { note = 'Couldn’t look that up just now. Try again in a moment.'; redraw(); } }
  }
- function off() { S = {}; note = ''; save(); redraw(); }
+ function off() { gen++; tried = 0; S = {}; note = ''; save(); redraw(); }
  function html() {
   const where = S.on ? (S.place ? esc(S.place) : 'your location') : '';
   const when = S.at ? new Date(S.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
   return `<h2>Weather on Today</h2>
-<p class="note" style="margin-top:0">${S.on ? `Today’s picture follows the weather for ${where}${when ? `, last checked at ${esc(when)}` : ''}.` : 'Today’s picture can follow the weather where you are.'} This device asks Open-Meteo for it, and your location stays on this device.</p>
+<p class="note" style="margin-top:0">${S.on ? `Today’s picture follows the weather for ${where}${when ? `, last checked at ${esc(when)}` : ''}.` : 'Today’s picture can follow the weather where you are.'} This device asks Open-Meteo for it, and your location stays on this device. Open-Meteo sees this device’s internet address and this Vesta’s web address, as any website would.</p>
 ${note ? `<p class="note" role="status">${esc(note)}</p>` : ''}
 <div class="btns" style="margin-top:10px"><button type="button" class="btn" data-weather="here">${icon('pin', 18)} Use my location</button>${S.on ? '<button type="button" class="btn" data-weather="off">Turn off</button>' : ''}</div>
 <form class="inline" data-weather-form autocomplete="off"><label class="vh" for="weather-town">Town</label><input type="text" id="weather-town" name="town" placeholder="Or type a town" maxlength="80"><button type="submit" class="btn">Use this town</button></form>

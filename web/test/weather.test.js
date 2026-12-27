@@ -20,7 +20,7 @@ function fakeFetch(a, { code = 61, place = { latitude: 53.80081, longitude: -1.5
   asked.push({ url, opts });
   const body = url.startsWith('https://geocoding-api.open-meteo.com/')
    ? { results: place ? [place] : [] }
-   : { utc_offset_seconds: 0, current: { weather_code: code, is_day: 1 }, daily: { sunrise: ['2026-12-27T08:20'], sunset: ['2026-12-27T15:55'] } };
+   : { utc_offset_seconds: 0, current: { weather_code: code, is_day: 1 }, daily: { sunrise: [Date.UTC(2026, 11, 27, 8, 20) / 1000], sunset: [Date.UTC(2026, 11, 27, 15, 55) / 1000] } };
   return { ok: true, json: async () => body };
  });
  return asked;
@@ -52,12 +52,22 @@ test('dawn and dusk are the 45 minutes around sunrise and sunset; with no sun ti
  assert.equal(W.phase(at(12) + 2 * 86400e3, sun), 'day');
 });
 
-test('sunrise and sunset in the place\'s own time become moments', () => {
+test('sunrise and sunset come as exact moments, so a clock change can\'t shift them', () => {
  const { WEATHER: W } = app();
- const w = W.parse({ utc_offset_seconds: 3600, current: { weather_code: 3 }, daily: { sunrise: ['2026-12-27T08:20'], sunset: ['2026-12-27T16:30'] } });
+ assert.match(W.forecastUrl(1, 2), /&timeformat=unixtime$/);
+ const rise = Date.UTC(2026, 2, 29, 5, 45), set = Date.UTC(2026, 2, 29, 18, 30); // a clock-change day
+ const w = W.parse({ current: { weather_code: 3, is_day: 0 }, daily: { sunrise: [rise / 1000], sunset: [set / 1000] } });
  assert.equal(w.code, 3);
- assert.equal(w.sun.rise, Date.UTC(2026, 11, 27, 7, 20));
- assert.equal(w.sun.set, Date.UTC(2026, 11, 27, 15, 30));
+ assert.equal(w.sun.rise, rise);
+ assert.equal(w.sun.set, set);
+ assert.equal(w.sun.isDay, false);
+});
+
+test('where the sun doesn\'t rise or set today, is_day says whether it\'s day or night', () => {
+ const { WEATHER: W } = app();
+ const midnight = Date.UTC(2026, 5, 21) , noon = midnight + 12 * 3600e3;
+ assert.equal(W.phase(noon, { rise: midnight, set: midnight, isDay: true }), 'day');
+ assert.equal(W.phase(noon, { rise: midnight, set: midnight, isDay: false }), 'night');
 });
 
 test('off, Today keeps its picture and asks nobody for anything', async () => {
@@ -148,4 +158,60 @@ test('the picture without its sky is clear where the sky was, and the sky rules 
  for (const t of ['dawn', 'dusk', 'night']) assert.match(css, new RegExp(`\\.landscape\\.weather\\.t-${t}\\{`));
  for (const w of ['cloudy', 'rain', 'storm', 'snow', 'fog']) assert.match(css, new RegExp(`\\.landscape\\.weather\\.w-${w}\\{`));
  assert.match(css, /\.landscape\.weather\{border-radius:14px;background:var\(--orb\),var\(--wx\),var\(--sky\)/);
+});
+
+// A fetch that waits until the test lets it answer.
+function slowFetch(a) {
+ const waiting = [];
+ a.__set('fetch', (url) => new Promise(res => waiting.push(() => res({ ok: true, json: async () => url.includes('geocoding')
+  ? { results: [{ latitude: 53.8, longitude: -1.55, name: 'Leeds' }] }
+  : { current: { weather_code: 71, is_day: 1 }, daily: { sunrise: [1], sunset: [2] } } }))));
+ return waiting;
+}
+
+test('Turn off holds while a town lookup is still on its way', async () => {
+ const a = app(), waiting = slowFetch(a);
+ const p = a.WEATHER.town('Leeds');
+ a.WEATHER.off();
+ waiting.shift()(); await p; await settle();
+ assert.equal(a.WEATHER.state.on, undefined);
+ assert.equal(a.__get('localStorage').getItem('vesta.weather'), '{}');
+ assert.equal(waiting.length, 0); // no forecast was asked for
+});
+
+test('Turn off holds while the forecast is still on its way', async () => {
+ const a = app(); fakeFetch(a);
+ await a.WEATHER.town('Leeds'); await settle();
+ a.WEATHER.state.at = Date.now() - 31 * 60e3;
+ const waiting = slowFetch(a);
+ const p = a.WEATHER.refresh();
+ a.WEATHER.off();
+ waiting.shift()(); await p; await settle();
+ assert.equal(a.__get('localStorage').getItem('vesta.weather'), '{}');
+ assert.match(a.viewToday(), /src="cottage.png"/);
+});
+
+test('Turn off holds when the location answers late', async () => {
+ const a = app(), asked = fakeFetch(a); let answer;
+ a.__set('navigator', { geolocation: { getCurrentPosition: ok => { answer = ok; } } });
+ a.WEATHER.here();
+ a.WEATHER.off();
+ answer({ coords: { latitude: 51.5, longitude: -0.12 } }); await settle();
+ assert.equal(a.WEATHER.state.on, undefined);
+ assert.equal(asked.length, 0);
+});
+
+test('after a failed check it waits 5 minutes, however often Today is drawn', async () => {
+ const a = app(); fakeFetch(a);
+ await a.WEATHER.town('Leeds'); await settle();
+ a.WEATHER.state.at = Date.now() - 31 * 60e3;
+ let tries = 0;
+ a.__set('fetch', async () => { tries++; throw new Error('offline'); });
+ for (let i = 0; i < 20; i++) await a.WEATHER.refresh();
+ assert.equal(tries, 1);
+});
+
+test('signing out forgets the weather setting with the rest of this device\'s Vesta data', () => {
+ const auth = fs.readFileSync(path.join(__dirname, '../app/auth.js'), 'utf8');
+ assert.match(auth, /for \(const k of \[[^\]]*'vesta\.weather'[^\]]*\]\) store\.set\(k, null\)/);
 });
