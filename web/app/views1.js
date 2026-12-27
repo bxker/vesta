@@ -43,10 +43,21 @@ function navShortcuts(k) {
 }
 // The app icon's petals and star, without its dark square, so it sits lightly in light and dark.
 const MARK = '<svg class="mark" viewBox="190 150 644 712" width="31" height="34" aria-hidden="true"><path fill="currentColor" d="M498 852C318 776 196 588 206 318C382 392 494 578 498 852ZM526 852C706 776 828 588 818 318C642 392 530 578 526 852Z"/><path class="st" d="M512 160Q531.6 280.4 652 300Q531.6 319.6 512 440Q492.4 319.6 372 300Q492.4 280.4 512 160Z"/></svg>';
+function syncLabel() {
+ return mode === 'shared' ? (stale ? '<span class="dot wait"></span>Can’t reach shared space' : readOnly ? '<span class="dot off"></span>View only' : '<span class="dot"></span>Shared' + (ME ? ' · ' + esc(pName(ME)) : '')) : mode === 'local' ? '<span class="dot wait"></span>This device only' : mode === 'gone' ? '<span class="dot off"></span>Disconnected' : 'Connecting…';
+}
+function avatar(id) {
+ return `<span class="initial ${pc(id)}" aria-hidden="true">${esc(Array.from(pName(id).trim())[0]?.toUpperCase() || '?')}</span>`;
+}
+function owners(w) {
+ const ids = whoList(w);
+ if (!ids.length || HOME.people.length < 2) return '';
+ return `<span class="owners" role="img" aria-label="${esc(whoText(w))}" title="${esc(whoText(w))}">${ids.slice(0, 2).map(avatar).join('')}${ids.length > 2 ? `<span class="initial pn">+${ids.length - 2}</span>` : ''}</span>`;
+}
 function renderShell() {
+ const sync = syncLabel();
  const v = U.view, C = counts();
  const sectionsTop = $('sections')?.scrollTop || 0;
- const sync = mode === 'shared' ? (stale ? '<span class="dot wait"></span>Can’t reach shared space' : readOnly ? '<span class="dot off"></span>View only' : '<span class="dot"></span>Shared' + (ME ? ' · ' + esc(pName(ME)) : '')) : mode === 'local' ? '<span class="dot wait"></span>This device only' : mode === 'gone' ? '<span class="dot off"></span>Disconnected' : 'Connecting…';
  const brand = `<button type="button" class="ws" data-act="nav" data-v="today">${MARK}Vesta</button>`;
  const add = v === 'family' || v === 'reset' || (v === 'pages' && U.detail) ? '' : `<button type="button" class="btn primary create" data-act="quick-add" aria-label="Add something">${icon('plus', 20)}Add</button>`;
  const nav = ([k, label, ic]) => {
@@ -64,8 +75,15 @@ ${add}
  const inMore = !['today', 'calendar', 'tasks', 'lists'].includes(v);
 
  $('dock').innerHTML = dockNav.map(([k, l, ic]) => { const b = k === 'tasks' ? C.tasks[0] : 0; return `<button type="button" data-act="nav" data-v="${k}"${v === k || (k === 'more' && inMore) ? ' aria-current="page"' : ''}><span class="pill">${icon(ic)}${b ? `<i class="bub" aria-label="${b} late">${b}</i>` : ''}</span>${l}</button>`; }).join('');
- return `<div class="top">${brand}<div class="r"><button type="button" class="tsearch" data-act="search" aria-label="Search">${icon('search', 21)}</button>${themeBtn()}${add}</div></div>
-<div class="mobile-status"><button type="button" data-act="household" aria-haspopup="dialog">${esc(HOME.name || 'Our home')}${icon('chevron', 14)}</button><span>${sync}</span></div>`;
+ const filter = ['today', 'tasks', 'calendar', 'goals', 'house'].includes(v);
+ const personLabel = U.who === 'all' ? 'Everyone' : U.who === ME ? 'Me' : pName(U.who);
+ const showStatus = stale || readOnly || mode === 'gone';
+ return `<div class="top">
+ <button type="button" class="ws" data-act="household" aria-haspopup="dialog" aria-label="${esc(HOME.name || 'Our home')}, household menu">${MARK}Vesta${icon('down', 14)}</button>
+ <div class="r">${filter ? `<button type="button" class="scope" data-act="scope" aria-haspopup="dialog" aria-label="Showing work for ${esc(personLabel)}">${U.who === 'all' ? icon('people', 18) : avatar(U.who)}<span>${esc(personLabel)}</span>${icon('down',14)}</button>` : ''}
+ <button type="button" class="tsearch" data-act="search" aria-label="Search">${icon('search', 23)}</button>
+ ${['today','more'].includes(v) ? add : ''}</div></div>
+ ${showStatus ? `<div class="mobile-status" role="status">${sync}</div>` : ''}`;
 }
 function whoFilter() {
  return `<div class="seg people-filter" role="group" aria-label="Show things for"><button type="button" data-act="who" data-id="all" aria-pressed="${U.who === 'all'}">${icon('people',17)}Everyone</button>${HOME.people.map(p => `<button type="button" data-act="who" data-id="${esc(p.id)}" aria-pressed="${U.who === p.id}">${shape(p.id, 16)}${esc(p.id === ME ? 'Me' : p.name)}</button>`).join('')}</div>`;
@@ -77,17 +95,20 @@ function projChip(pid) { const p = pid && R.get(pid); return p ? `<span class="b
 function card(x, o = {}) {
  const r = x.r, t = today();
  const late = o.late;
+ const dated = o.day || o.work && r.due === t;
+ const taskDate = dated && !late ? '' : r.due ? (late ? 'Late since ' : '') + esc(dayLabel(r.due)) : 'No date';
+ const taskInfo = [taskDate, r.time && esc(hm(r.time)), r.every && esc(everyText(r))].filter(Boolean).join(' · ');
  const upNext = x === o.nextEv || r === o.nextTask ? ' <span class="up-next">Up next</span>' : '';
  if (x.k === 'event') return `<li class="card appointment ${whoCls(r.who)}">
  <span class="time">${r.start ? esc(hm(r.start)) : 'All day'}${r.end && r.start ? `<small>${esc(hm(r.end))}</small>` : ''}</span>
  <button type="button" class="body" data-act="open-rec" data-id="${r.id}">
  <span class="ttl" dir="auto">${esc(r.title)}${upNext}</span>
- <span class="sub">${o.itinerary ? esc(shortDate(r.date)) : ''}${r.where ? `<span>${icon('pin', 14)}${esc(r.where)}</span>` : ''}${r.repeat ? `<span>${icon('repeat', 14)}${esc(r.repeat)}</span>` : ''} ${linkBadge(r)}</span></button>
- <span class="assignee">${shapes(r.who, 15)}<span>${esc(whoText(r.who))}</span></span></li>`;
- if (x.k === 'task') return `<li class="card ${whoCls(r.who)}${r.done ? ' done' : ''}"><button type="button" class="tick" data-act="task-tick" data-id="${r.id}" aria-label="${r.done ? 'Undo' : 'Done'}: ${esc(r.title)}">${TICK}</button><button type="button" class="body" data-act="open-rec" data-id="${r.id}"><span class="ttl" dir="auto">${esc(r.title)}${upNext}</span><span class="sub${late ? ' late' : ''}">${waitState(r) === 'waiting' ? 'Waiting on ' + esc(r.waitOn) + (r.waitDue ? (waitLate(r) ? ' · late since ' : ' · due ') + esc(dayLabel(r.waitDue)) : '') + ' · follow up ' + esc(dayLabel(r.due)) : waitState(r) === 'back' ? 'Follow up with ' + esc(r.waitOn) + (!r.due ? '' : r.due < t ? ' since ' + esc(dayLabel(r.due)) : ' ' + esc(dayLabel(r.due).toLowerCase())) + (waitLate(r) ? ' · was due ' + esc(dayLabel(r.waitDue)) : '') : r.done ? 'Done' + (r.doneBy ? ' by ' + esc(pName(r.doneBy)) : '') : r.due ? (late ? 'Late since ' : '') + esc(dayLabel(r.due)) + (r.time ? ' ' + esc(hm(r.time)) : '') + (r.every ? ' · ' + esc(everyText(r)) : '') : 'No date'} · ${esc(whoText(r.who))} ${projChip(r.project)} ${linkBadge(r)}</span></button>${shapes(r.who, 20)}${waitState(r) === 'waiting' ? `<span class="minis"><button type="button" class="mini" data-act="wait-stop" data-id="${r.id}">Stop waiting</button></span>` : ''}${late ? `<span class="minis"><button type="button" class="mini" data-act="task-snooze" data-id="${r.id}" data-n="1">Tomorrow</button><button type="button" class="mini" data-act="task-snooze" data-id="${r.id}" data-n="7">Next week</button></span>` : ''}</li>`;
- if (x.k === 'routine') return `<li class="card ${whoCls(r.who)}"><button type="button" class="tick" data-act="routine-done" data-id="${r.id}" aria-label="Done: ${esc(r.title)}">${TICK}</button><button type="button" class="body" data-act="open-rec" data-id="${r.id}"><span class="ttl" dir="auto">${esc(r.title)}</span><span class="sub${late ? ' late' : ''}">${o.work ? icon('home', 14) + ' Home · ' : ''}${late ? 'Late since ' + esc(shortDate(r.next)) : r.next === t ? 'Today' : r.next ? 'Next ' + esc(dayLabel(r.next)) : 'No date'}${takesTurns(r) ? ' · ' + esc(turnText(r)) : ''} · ${esc(everyText({ every: r.every || 1, unit: r.unit || 'months' }))}${r.area ? ' · ' + esc(r.area) : ''}${r.lastDone ? ' · last ' + esc(shortDate(r.lastDone)) + (r.lastBy ? ' by ' + esc(pName(r.lastBy)) : '') : ''}</span></button>${shapes(r.who, 20)}${late ? `<span class="minis"><button type="button" class="mini" data-act="routine-snooze" data-id="${r.id}">Push a week</button></span>` : ''}</li>`;
- if (x.k === 'bill') return `<li class="card ${whoCls(r.who)}${r.paidFor ? ' done' : ''}"><button type="button" class="tick" data-act="bill-paid" data-id="${r.id}"${r.paidFor ? ' disabled' : ''} aria-label="Paid: ${esc(r.title)}">${TICK}</button><button type="button" class="body" data-act="open-rec" data-id="${r.id}"><span class="ttl" dir="auto">${esc(r.title)}</span><span class="sub${late ? ' late' : ''}">${o.work ? icon('bill', 14) + ' Bill · ' : ''}${r.paidFor ? 'Paid' : r.due ? (late ? 'Late since ' : 'Due ') + esc(dayLabel(r.due)) : 'No date'}${r.repeat ? ' · ' + esc(BILLREP[r.repeat].toLowerCase()) : ''} ${r.autopay ? '<span class="badge">Autopay</span>' : ''} ${linkBadge(r)}</span></button><span class="amt">${money(r.amount)}</span></li>`;
- if (x.k === 'goal') return `<li class="card ${areaCls(r.category)}"><button type="button" class="tick" data-act="goal-done" data-id="${r.id}" aria-label="Done: ${esc(r.title)}">${TICK}</button><button type="button" class="body" data-act="open-rec" data-id="${r.id}"><span class="ttl" dir="auto">${esc(r.title)}</span><span class="sub${r.due && r.due < t ? ' late' : ''}">${icon('flag', 14)} Goal · ${r.due ? esc(dayLabel(r.due)) : 'No date'}${r.category ? ' · ' + esc(r.category) : ''}</span></button>${shapes(r.who, 20)}</li>`;
+ <span class="sub">${o.itinerary ? esc(shortDate(r.date)) : ''}${r.where ? `<span>${icon('pin', 14)}${esc(r.where)}</span>` : ''}${r.repeat ? `<span>${icon('repeat', 14)}${esc(r.repeat)}</span>` : ''}${linkBadge(r)}</span></button>
+ ${owners(r.who)}</li>`;
+ if (x.k === 'task') return `<li class="card ${whoCls(r.who)}${r.done ? ' done' : ''}"><button type="button" class="tick" data-act="task-tick" data-id="${r.id}" aria-label="${r.done ? 'Undo' : 'Done'}: ${esc(r.title)}">${TICK}</button><button type="button" class="body" data-act="open-rec" data-id="${r.id}"><span class="ttl" dir="auto">${esc(r.title)}${upNext}</span><span class="sub${late ? ' late' : ''}">${waitState(r) === 'waiting' ? 'Waiting on ' + esc(r.waitOn) + (r.waitDue ? (waitLate(r) ? ' · late since ' : ' · due ') + esc(dayLabel(r.waitDue)) : '') + ' · follow up ' + esc(dayLabel(r.due)) : waitState(r) === 'back' ? 'Follow up with ' + esc(r.waitOn) + (!r.due ? '' : r.due < t ? ' since ' + esc(dayLabel(r.due)) : ' ' + esc(dayLabel(r.due).toLowerCase())) + (waitLate(r) ? ' · was due ' + esc(dayLabel(r.waitDue)) : '') : r.done ? 'Done' + (r.doneBy ? ' by ' + esc(pName(r.doneBy)) : '') : taskInfo}${waitState(r) ? ' · ' + esc(whoText(r.who)) : ''}${projChip(r.project)}${linkBadge(r)}</span></button>${owners(r.who)}${waitState(r) === 'waiting' ? `<span class="minis"><button type="button" class="mini" data-act="wait-stop" data-id="${r.id}">Stop waiting</button></span>` : ''}${late ? `<span class="minis"><button type="button" class="mini" data-act="task-snooze" data-id="${r.id}" data-n="1">Tomorrow</button><button type="button" class="mini" data-act="task-snooze" data-id="${r.id}" data-n="7">Next week</button></span>` : ''}</li>`;
+ if (x.k === 'routine') return `<li class="card ${whoCls(r.who)}"><button type="button" class="tick" data-act="routine-done" data-id="${r.id}" aria-label="Done: ${esc(r.title)}">${TICK}</button><button type="button" class="body" data-act="open-rec" data-id="${r.id}"><span class="ttl" dir="auto">${esc(r.title)}</span><span class="sub${late ? ' late' : ''}">${(o.day || o.work && r.next === t) && !late ? '' : (late ? 'Late since ' + esc(shortDate(r.next)) : r.next === t ? 'Today' : r.next ? 'Next ' + esc(dayLabel(r.next)) : 'No date') + ' · '}${takesTurns(r) ? esc(turnText(r)) + ' · ' : ''}${esc(everyText({ every: r.every || 1, unit: r.unit || 'months' }))}${r.area ? ' · ' + esc(r.area) : ''}${r.lastDone ? ' · last ' + esc(shortDate(r.lastDone)) + (r.lastBy ? ' by ' + esc(pName(r.lastBy)) : '') : ''}</span></button>${owners(r.who)}${late ? `<span class="minis"><button type="button" class="mini" data-act="routine-snooze" data-id="${r.id}">Push a week</button></span>` : ''}</li>`;
+ if (x.k === 'bill') return `<li class="card ${whoCls(r.who)}${r.paidFor ? ' done' : ''}"><button type="button" class="tick" data-act="bill-paid" data-id="${r.id}"${r.paidFor ? ' disabled' : ''} aria-label="Paid: ${esc(r.title)}">${TICK}</button><button type="button" class="body" data-act="open-rec" data-id="${r.id}"><span class="ttl" dir="auto">${esc(r.title)}</span><span class="sub${late ? ' late' : ''}">${o.work ? 'Bill · ' : ''}${r.paidFor ? 'Paid' : r.due ? (late ? 'Late since ' : 'Due ') + esc(dayLabel(r.due)) : 'No date'}${r.repeat ? ' · ' + esc(BILLREP[r.repeat].toLowerCase()) : ''} ${r.autopay ? '<span class="badge">Autopay</span>' : ''} ${linkBadge(r)}</span></button><span class="amt">${money(r.amount)}</span></li>`;
+ if (x.k === 'goal') return `<li class="card ${areaCls(r.category)}"><button type="button" class="tick" data-act="goal-done" data-id="${r.id}" aria-label="Done: ${esc(r.title)}">${TICK}</button><button type="button" class="body" data-act="open-rec" data-id="${r.id}"><span class="ttl" dir="auto">${esc(r.title)}</span><span class="sub${r.due && r.due < t ? ' late' : ''}">Goal · ${r.due ? esc(dayLabel(r.due)) : 'No date'}${r.category ? ' · ' + esc(r.category) : ''}</span></button>${owners(r.who)}</li>`;
  if (x.k === 'trip') return `<li class="card appointment p0"><span class="kind">${icon('plane')}</span><button type="button" class="body" data-act="open-rec" data-id="${r.id}"><span class="ttl" dir="auto">${esc(r.title)}</span><span class="sub">${o.day === r.start ? 'Trip starts' : o.day === r.end ? 'Trip ends' : 'On the trip'}${r.where ? ' · ' + esc(r.where) : ''}</span></button></li>`;
  return `<li class="card appointment p3"><span class="kind">${icon('meal')}</span><button type="button" class="body" data-act="open-rec" data-id="${r.id}"><span class="ttl" dir="auto">${esc(r.title)}</span><span class="sub">Dinner${r.cook ? ' · ' + esc(pName(r.cook)) + ' cooking' : ''}</span></button></li>`;
 }
@@ -127,10 +148,10 @@ function parseCapture(raw, noList) {
  title = title.charAt(0).toUpperCase() + title.slice(1);
  const repeat = EVENTREP[every + ' ' + unit] || '';
  kind = list ? 'item' : time && (!every || repeat) ? 'event' : 'task';
- return { title, date, time, list, kind, every, unit, repeat, dates: { due: date, time, every, unit, from: every ? date : '' } };
+ return { title, date, time, list, kind, every, unit, repeat, dates: { due: date, time, every, unit, from: every ? date : ''} };
 }
 function captureBox(id) {
- return `<form data-form="capture" autocomplete="off" class="capbox"><div class="capture">${icon('plus',20)}<label class="vh" for="${id}">Add anything</label><input type="text" id="${id}" name="t" placeholder="Quick add… “Dentist Tue 3pm”" enterkeyhint="done"><button type="submit" class="submit-capture" aria-label="Add" title="Add">${icon('enter',18)}</button></div><div class="cprev" id="${id}-prev" aria-live="polite"></div></form>`;
+ return `<form data-form="capture" autocomplete="off" class="capbox"><div class="capture">${icon('plus',20)}<label class="vh" for="${id}">Add anything</label><input type="text" id="${id}" name="t" placeholder="Try “Dentist Tue 3pm”" enterkeyhint="done"><button type="submit" class="submit-capture" aria-label="Add" title="Add">${icon('enter',18)}</button></div><div class="cprev" id="${id}-prev" aria-live="polite"></div></form>`;
 }
 function capPreview(inp) {
  const box = $(inp.id + '-prev'); if (!box) return;
@@ -293,13 +314,15 @@ function viewToday() {
  ${whoFilter()}
 </header>
 <div class="day-plan">
+ <div class="phone-week">${strip}</div>
  <div class="agenda">
  ${captureBox('cap-today')}
- <section>${heading('cal', 'Schedule', agenda.length, add('event'))}
- ${agenda.length ? cards(agenda, { day: t, nextEv }) : '<p class="empty">Nothing scheduled today.</p>'}</section>
+ ${agenda.length ? `<section>${heading('cal', 'Schedule', agenda.length, add('event'))}${cards(agenda, { day: t, nextEv })}</section>` : ''}
+
  ${lateN ? `<section class="overdue" id="overdue" tabindex="-1">${heading('clock', 'Late', lateN)}${cards(late, { late: true })}</section>` : ''}
  <section>${heading('task', 'To do', due.length, add('task'))}
  ${due.length ? cards(due, { day: t, nextTask }) : '<p class="empty">Nothing due today.</p>'}</section>
+ ${!agenda.length ? `<button type="button" class="free-day" data-act="new-event" data-id="${t}">${icon('cal',19)}<span>No events today</span>Add event</button>` : ''}
  ${nextTask && nextTask.due > t ? `<section>${heading('arrow', 'Next up')}${cards([{ k: 'task', r: nextTask }])}</section>` : ''}
  ${waitingT.length ? `<section>${heading('clock', 'Waiting', waitingT.length)}${cards(waitingT)}</section>` : ''}
  ${focusH.length ? `<section>${heading('goal', 'Habit check-ins', focusH.length, '<button type="button" class="linkish" data-act="gview" data-id="habits">All habits</button>')}<ul class="cards">${focusH.slice(0, 5).map(habitCard).join('')}</ul></section>` : ''}
@@ -324,10 +347,10 @@ function viewCalendar() {
  const sel = U.calDay || today();
  const mStart = sel.slice(0, 8) + '01';
  const m0 = pd(mStart), first = (m0.getDay() + 6) % 7, daysIn = new Date(m0.getFullYear(), m0.getMonth() + 1, 0).getDate();
- const seg = `<div class="seg" role="group" aria-label="Calendar view">
+ const seg = `<div class="calendar-controls"><div class="seg" role="group" aria-label="Calendar view">
  <button type="button" data-act="cal-mode" data-id="month" aria-pressed="${U.calMode === 'month'}">Month</button>
- <button type="button" data-act="cal-mode" data-id="week" aria-pressed="${U.calMode === 'week'}">Week</button>
- <button type="button" data-act="cal-day" data-id="${today()}">Today</button></div>`;
+ <button type="button" data-act="cal-mode" data-id="week" aria-pressed="${U.calMode === 'week'}">Week</button></div>
+ <button type="button" class="back-today" data-act="cal-day" data-id="${today()}">Today</button></div>`;
  let body;
  if (U.calMode === 'week') {
   const ws = startOfWeek(sel);
@@ -339,16 +362,16 @@ function viewCalendar() {
   for (let dn = 1; dn <= daysIn; dn++) {
    const dd = ymd(new Date(m0.getFullYear(), m0.getMonth(), dn)); const its = itemsOn(dd);
    const cls = x => x.k === 'goal' ? areaCls(x.r.category) : x.k === 'trip' ? 'p0' : x.k === 'bill' ? 'p1' : whoCls(x.who);
-   cells.push(`<button type="button" class="cd${dd === sel ? ' sel' : ''}${dd === today() ? ' now' : ''}" data-act="cal-day" data-id="${dd}" aria-label="${MOL[m0.getMonth()]} ${dn}, ${its.length} things"${dd === sel ? ' aria-current="date"' : ''}><b>${dn}</b><span class="pips">${its.slice(0, 3).map(x => `<i class="${cls(x)}"></i>`).join('')}</span><span class="lbl">${its.slice(0, 2).map(x => `<span class="${cls(x)}">${esc(x.title)}</span>`).join('')}${its.length > 2 ? `<span class="pn">+${its.length - 2} more</span>` : ''}</span></button>`);
+   cells.push(`<button type="button" class="cd${dd === sel ? ' sel' : ''}${dd === today() ? ' now' : ''}" data-act="cal-day" data-id="${dd}" aria-label="${MOL[m0.getMonth()]} ${dn}, ${its.length} things"${dd === today() ? ' aria-current="date"' : ''} aria-pressed="${dd === sel}"><b>${dn}</b><span class="pips">${its.slice(0, 3).map(x => `<i class="${cls(x)}"></i>`).join('')}</span><span class="lbl">${its.slice(0, 2).map(x => `<span class="${cls(x)}">${esc(x.title)}</span>`).join('')}${its.length > 2 ? `<span class="pn">+${its.length - 2} more</span>` : ''}</span></button>`);
   }
   const its = itemsOn(sel);
-  body = `<div class="calendar-layout"><section><div class="monthbar"><button type="button" class="round" data-act="cal-month" data-id="-1" aria-label="Previous month">‹</button><b>${MOL[m0.getMonth()]} ${m0.getFullYear()}</b><button type="button" class="round" data-act="cal-month" data-id="1" aria-label="Next month">›</button></div>
+  body = `<div class="calendar-layout"><section><div class="monthbar"><button type="button" class="round" data-act="cal-month" data-id="-1" aria-label="Previous month">${icon('left',20)}</button><b>${MOL[m0.getMonth()]} ${m0.getFullYear()}</b><button type="button" class="round" data-act="cal-month" data-id="1" aria-label="Next month">${icon('chevron',20)}</button></div>
 <div class="month"><div class="wd">${[...WD.slice(1), WD[0]].map(x => `<span>${x}</span>`).join('')}</div><div class="cells">${cells.join('')}</div></div></section>
 <section class="selected-day"><h2 aria-live="polite">${esc(dayLabel(sel))}${Math.abs(diffDays(sel, today())) <= 1 ? `<small>${esc(shortDate(sel))}</small>` : ''}</h2>${its.length ? `<ul class="cards">${its.map(x => card(x, { day: sel, late: x.k !== 'event' && sel < today() })).join('')}</ul>` : '<p class="empty">Nothing on this day.</p>'}</section></div>`;
  }
  return `<div class="headrow"><h1 id="screen-title" tabindex="-1">Calendar</h1>
  <button type="button" class="btn sm primary" data-act="new-event" data-id="${sel}">${icon('plus', 16)} Add event</button></div>
- <div class="filters">${whoFilter()}${seg}</div>${body}
+ <div class="filters calendar-options">${whoFilter()}${seg}</div>${body}
  <div class="btns calendar-files"><button class="linkish" type="button" data-act="import-ics">${icon('ul', 16)} Import calendar</button><button class="linkish" type="button" data-act="export">${icon('dl', 16)} Export with reminders</button></div>`;
 }
 
@@ -369,16 +392,48 @@ function workChecklists(kind, project) {
   part(l, itemsOf(l.id).filter(i => !i.done && forF(i)), 'item-tick')).join('') : '';
  return { count, html: (packing ? section('Packing', packing) : '') + (shopping ? section('Lists', shopping) : '') };
 }
+function taskPreview(input) {
+ const p = parseCapture(input.value, true);
+ const parts = [p.date && dayLabel(p.date), p.time && hm(p.time), p.every && everyText(p)];
+ $('newtask-preview').textContent = parts.filter(Boolean).join(' · ');
+}
+function inlineEntry(kind, id, placeholder, scope) {
+ return `<form data-form="${kind}" class="entry-line" autocomplete="off">
+ <label for="${id}">${icon('plus',20)}<span class="vh">${esc(placeholder)}</span></label>
+ <input type="text" id="${id}" data-draft="${id}-${esc(scope)}" name="t" placeholder="${esc(placeholder)}" enterkeyhint="done" required${kind === 'task-inline' ? ' aria-describedby="newtask-preview"' : ''}>
+ ${kind === 'task-inline' ? '<button type="button" class="entry-details" data-act="task-details" aria-haspopup="dialog" aria-label="Task details">Details</button>' : ''}
+ <button type="submit" aria-label="Add">${icon('enter',18)}</button></form>`;
+}
+function taskGroup(date, t = today(), end = addDays(t, 7)) {
+ if (!date) return 'No date';
+ if (date < t) return 'Late';
+ if (date === t) return 'Today';
+ return date <= end ? 'Next 7 days' : 'Later';
+}
+function workSection([name, xs, overdue]) {
+ if (!xs.length) return '';
+ const rows = cards(xs, { late: overdue, work: true });
+ if (xs.length < 6 || overdue || name === 'Today') return section(name, rows, xs.length);
+ return `<details class="work-group" data-disclosure="group-${name}"><summary>${name} <small>${xs.length}</small>${icon('chevron',18)}</summary>${rows}</details>`;
+}
 function viewTasks() {
- const t = today(), wkEnd = addDays(t, 7);
+ const t = today();
  const ps = [...projects(), ...trips()];
  if (!ps.some(p => p.id === U.taskProject)) U.taskProject = '';
  const pf = U.taskProject, kind = U.workKind || '';
  const matches = r => (!pf || r.project === pf) && (!kind || kind === r.type);
  const work = datedWork().filter(x => matches(x.r)).sort(byDeadline);
  const waiting = work.filter(x => x.waiting);
- const open = work.filter(x => !x.waiting), late = open.filter(x => x.late), ok = open.filter(x => !x.late);
- const groups = [['Late', late, true], ['Today', ok.filter(x => x.due === t)], ['This week', ok.filter(x => x.due > t && x.due <= wkEnd)], ['Later', ok.filter(x => x.due > wkEnd)], ['Autopay', ok.filter(x => x.due && x.due < t)], ['No date', ok.filter(x => !x.due)], ['Waiting', waiting]];
+ const open = work.filter(x => !x.waiting);
+ const wkEnd = addDays(t, 7);
+ const buckets = new Map(['Late', 'Today', 'Next 7 days', 'Later', 'Autopay', 'No date'].map(name => [name, []]));
+ for (const x of open) {
+  const name = x.late ? 'Late' : x.due && x.due < t ? 'Autopay' : taskGroup(x.due, t, wkEnd);
+  buckets.get(name).push(x);
+ }
+ const late = buckets.get('Late');
+ const groups = [...buckets].map(([name, xs]) => [name, xs, name === 'Late']);
+ groups.push(['Waiting', waiting]);
  const hs = !pf && (!kind || kind === 'habit') ? goals().filter(g => g.cadence && g.status !== 'Done' && forF(g) && !doneNow(g)) : [];
  const checks = workChecklists(kind, pf);
  const manual = !kind || kind === 'task';
@@ -391,18 +446,25 @@ function viewTasks() {
  const mine = tasks().filter(r => matches(r) && forF(r));
  const done = mine.filter(k => k.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
  const recent = done.filter(k => k.doneAt && Date.now() - k.doneAt < 7 * 864e5).length + mine.filter(k => k.every && k.lastDone && diffDays(t, k.lastDone) < 7).length;
+ const tabs = [['', 'All work'], ['habit', 'Check-ins'], ['item', 'List items']];
+ const selected = tabs.some(([k]) => k === kind) && !pf ? kind : null;
+ const filterName = pf ? R.get(pf).title : WORK_KINDS[kind] || 'Filter';
  const add = { task: 'task', routine: 'routine', goal: 'goal', bill: 'bill', habit: 'habit' }[kind || 'task'];
- return `<div class="headrow"><h1 id="screen-title" tabindex="-1">Tasks</h1>${add ? `<button type="button" class="btn sm primary" data-act="new-${add}">${icon('plus', 16)} ${add === 'routine' ? 'Job' : add[0].toUpperCase() + add.slice(1)}</button>` : ''}</div>
- <p class="lede">${summary.join(' · ')}${manual && recent ? ' · ' + recent + (recent === 1 ? ' task done' : ' tasks done') + ' this week' : ''}</p>
- <div class="filters">${whoFilter()}
+ return `<div class="headrow work-head"><h1 id="screen-title" tabindex="-1">Tasks</h1>
+ <label class="work-filter${selected === null ? ' active' : ''}">${icon('tune', 19)}<span>${esc(selected === null ? filterName : 'Filter')}</span>
  <select id="task-project-filter" data-change="task-proj" aria-label="Filter by type or project"><option value="">All work</option>
  <optgroup label="Type">${Object.entries(WORK_KINDS).map(([k,l]) => `<option value="type:${k}"${kind === k ? ' selected' : ''}>${l}</option>`).join('')}</optgroup>
- ${ps.length ? `<optgroup label="Projects">${ps.map(p => `<option value="${esc(p.id)}"${pf === p.id ? ' selected' : ''}>${esc(p.title)}</option>`).join('')}</optgroup>` : ''}</select></div>
- ${manual ? `<form data-form="task-inline" autocomplete="off"><div class="inline"><label for="newtask" class="vh">New task</label><input type="text" id="newtask" name="t" placeholder="New task… try “call plumber Friday”"><button class="btn primary" type="submit">Add</button></div></form>` : ''}
- ${groups.map(([name, xs, overdue]) => xs.length ? section(name, cards(xs, { late: overdue, work: true }), xs.length) : '').join('')}
+ ${ps.length ? `<optgroup label="Projects">${ps.map(p => `<option value="${esc(p.id)}"${pf === p.id ? ' selected' : ''}>${esc(p.title)}</option>`).join('')}</optgroup>` : ''}</select></label>
+ ${add && !manual ? `<button type="button" class="round-action" data-act="new-${add}" aria-label="New ${add === 'routine' ? 'house job' : add}">${icon('plus', 22)}</button>` : ''}</div>
+ ${whoFilter()}
+ <div class="work-tabs" role="group" aria-label="Task view">${tabs.map(([k,label]) => `<button type="button" data-act="work-tab" data-id="${k}" aria-pressed="${selected === k}">${label}</button>`).join('')}</div>
+ <p class="work-total">${summary.slice(0, 3).join(' · ')}</p>
+ ${manual ? inlineEntry('task-inline', 'newtask', 'Add a task', pf) + '<p id="newtask-preview" role="status"></p>' : ''}
+ ${groups.map(workSection).join('')}
  ${!work.length && !hs.length && !checks.count ? '<p class="empty" style="margin-top:16px">Nothing open here.</p>' : ''}
  ${hs.length ? section('Habit check-ins', `<ul class="cards">${hs.map(habitCard).join('')}</ul>`, hs.length) : ''}
  ${checks.html}
+ ${summary.length > 3 || (manual && recent) ? `<p class="work-total">${[...summary.slice(3), manual && recent ? recent + (recent === 1 ? ' task done' : ' tasks done') + ' this week' : ''].filter(Boolean).join(' · ')}</p>` : ''}
  ${done.length ? `<details class="more" data-disclosure="done"><summary>Done (${done.length})</summary>${cards(done.slice(0, 40).map(r => ({ k: 'task', r })))}</details>` : ''}`;
 }
 
@@ -424,20 +486,25 @@ function viewLists() {
  const ls = lists();
  let cur = ls.find(l => l.id === U.listId) || ls[0];
  if (cur) U.listId = cur.id;
- const tabs = `<div class="listtabs" role="group" aria-label="Lists">${ls.map(l => `<button type="button" data-act="open-list" data-id="${l.id}" aria-pressed="${cur && l.id === cur.id}">${icon(isGroceryList(l) ? 'cart' : 'list', 18)}${esc(l.title)} <small>${countOf(l)}</small></button>`).join('')}<button type="button" data-act="new-list" aria-pressed="false">${icon('plus', 18)}New list</button></div>`;
- if (!cur) return `<h1 id="screen-title" tabindex="-1">Lists</h1>${tabs}<p class="empty" style="margin-top:16px">No lists yet. Make one for groceries, the hardware store or errands.</p><button type="button" class="btn wide" data-act="new-shopping">${icon('cart',18)} Create shopping list</button>`;
+ if (!cur) return `<h1 id="screen-title" tabindex="-1">Lists</h1><button type="button" class="btn" data-act="new-list">${icon('plus',18)}New list</button><p class="empty" style="margin-top:16px">No lists yet. Make one for groceries, the hardware store or errands.</p><button type="button" class="btn wide" data-act="new-shopping">${icon('cart',18)} Create shopping list</button>`;
  const plain = isPlainList(cur), its = itemsOf(cur.id), open = plain ? its : its.filter(i => !i.done), got = plain ? [] : its.filter(i => i.done), groc = isGroceryList(cur);
- const row = i => `<li class="item${plain ? ' plain' : i.done ? ' done' : ''}">${plain ? '<span class="bullet" aria-hidden="true"></span>' : `<span class="pic">${icon(itemPic(i.title))}</span>`}<button type="button" class="ib" data-act="open-rec" data-id="${i.id}"><span class="ttl" dir="auto">${esc(i.title)}</span>${i.qty || i.by ? `<span class="sub">${esc(i.qty || '')}${i.qty && i.by ? ' · ' : ''}${i.by ? 'added by ' + esc(pName(i.createdBy || i.by)) : ''}</span>` : ''}</button>${plain ? '' : `<button type="button" class="ctick ${i.doneBy ? pc(i.doneBy) : 'p2'}${i.done ? ' on' : ''}" data-act="item-tick" data-id="${i.id}" aria-label="${i.done ? 'Put back' : 'Got it'}: ${esc(i.title)}">${TICK}</button>`}<button type="button" class="xbtn" data-act="item-del" data-id="${i.id}" aria-label="Remove ${esc(i.title)}">${icon('x')}</button></li>`;
- const openHtml = !open.length ? `<p class="empty" style="margin-top:14px">${plain ? 'Nothing here yet.' : 'Everything’s got. Nice.'}</p>` : groc ? SECTIONS.map(s => { const g = open.filter(i => (i.section || guessSection(i.title)) === s); return g.length ? `<p class="sectionrow">${esc(s)}</p><ul class="items" style="margin-top:0">${g.map(row).join('')}</ul>` : ''; }).join('') : `<ul class="items">${open.map(row).join('')}</ul>`;
+ const row = i => `<li class="item${plain ? ' plain' : i.done ? ' done' : ''}">
+ ${plain ? '<span class="bullet" aria-hidden="true"></span>' : `<button type="button" class="ctick ${i.doneBy ? pc(i.doneBy) : 'p2'}${i.done ? ' on' : ''}" data-act="item-tick" data-id="${i.id}" aria-label="${i.done ? 'Put back' : 'Check off'}: ${esc(i.title)}">${TICK}</button>`}
+ <button type="button" class="ib" data-act="open-rec" data-id="${i.id}"><span class="ttl" dir="auto">${esc(i.title)}</span>${i.qty || i.by ? `<span class="sub">${esc(i.qty || '')}${i.qty && i.by ? ' · ' : ''}${i.by ? 'Added by ' + esc(pName(i.createdBy || i.by)) : ''}</span>` : ''}</button>
+ <button type="button" class="xbtn" data-act="item-del" data-id="${i.id}" aria-label="Remove ${esc(i.title)}">${icon('x')}</button></li>`;
+ const openHtml = !open.length ? `<p class="empty" style="margin-top:14px">${!its.length ? 'No items yet.' : 'All done.'}</p>` : groc ? SECTIONS.map(s => { const g = open.filter(i => (i.section || guessSection(i.title)) === s); return g.length ? `<p class="sectionrow">${esc(s)}</p><ul class="items" style="margin-top:0">${g.map(row).join('')}</ul>` : ''; }).join('') : `<ul class="items">${open.map(row).join('')}</ul>`;
  const have = new Set(open.map(i => i.title.toLowerCase()));
  const again = plain ? [] : (cur.recent || []).filter(t => !have.has(String(t).toLowerCase())).slice(0, 16);
- return `<div class="headrow"><h1 id="screen-title" tabindex="-1">Lists</h1><button type="button" class="btn sm" data-act="list-menu" data-id="${cur.id}">List settings</button></div>${tabs}
+ return `<div class="headrow list-head">
+ <h1 id="screen-title" tabindex="-1"><button class="list-switch" type="button" data-act="choose-list" aria-haspopup="dialog"><span>${esc(cur.title)}</span>${icon('down',20)}</button></h1>
+ <button type="button" class="plain-icon" data-act="list-menu" data-id="${cur.id}" aria-label="List settings">${icon('dots',24)}</button></div>
+ <div class="list-progress">${plain ? its.length + ' items' : `${open.length} left${got.length ? ` · ${got.length} completed` : ''}<progress value="${got.length}" max="${its.length || 1}" aria-label="List progress"></progress>`}</div>
+ ${inlineEntry('add-item','newitem', 'Add an item', cur.id)}
 ${groc ? `<div class="shopping-tools">${icon('meal',18)}<button type="button" class="linkish" data-act="go-meals-week" data-id="${startOfWeek(today())}">Meal plan ${icon('arrow',14)}</button>
  ${unshoppedMeals(startOfWeek(today())).length ? `<button type="button" class="btn sm" data-act="shop-here" data-id="${cur.id}">Add this week’s ingredients</button>` : ''}</div>` : ''}
-<form data-form="add-item" autocomplete="off"><div class="inline"><label for="newitem" class="vh">Add to ${esc(cur.title)}</label><input type="text" id="newitem" name="t" placeholder="Add to ${esc(cur.title)}…" enterkeyhint="done"><button class="btn primary" type="submit">Add</button></div></form>
 ${again.length ? `<div class="again" role="group" aria-label="Buy again">${again.map(t => `<button type="button" data-act="again" data-id="${esc(t)}">${icon('plus')}${esc(t)}</button>`).join('')}</div>` : ''}
 ${openHtml}
-${got.length ? `<h2><span>Got</span><button type="button" class="linkish" data-act="clear-got" data-id="${cur.id}">Clear ${got.length}</button></h2><ul class="items">${got.map(row).join('')}</ul>` : ''}`;
+${got.length ? `<h2><span>Completed</span><button type="button" class="linkish" data-act="clear-got" data-id="${cur.id}">Clear ${got.length}</button></h2><ul class="items">${got.map(row).join('')}</ul>` : ''}`;
 }
 
 /* ================= House ================= */
@@ -471,7 +538,7 @@ const stateTag = s => `<span class="cst st-${s}">${icon(s === 'ok' ? 'M6 12.5l4 
 function choreCard(r) {
  const s = choreState(r), late = s === 'late', e = effortOf(r);
  const who = takesTurns(r) ? turnText(r) : unassigned(r) ? 'Anyone can take it' : 'Taken by ' + whoText(r.who);
- return `<li class="card ${whoCls(r.who)} chore"><button type="button" class="tick" data-act="routine-done" data-id="${r.id}" aria-label="Done: ${esc(r.title)}">${TICK}</button><button type="button" class="body" data-act="open-rec" data-id="${r.id}"><span class="ttl" dir="auto">${esc(r.title)}</span><span class="sub">${stateTag(s)} · ${r.next ? (late ? 'was due ' : 'next ') + esc(dayLabel(r.next)) : 'no date'}${r.lastDone ? ' · last ' + esc(dayLabel(r.lastDone)) + (r.lastBy ? ' by ' + esc(pName(r.lastBy)) : '') : ''} · ${esc(who)} · ${e ? esc(EFFORT[e][0]) + (pointsOn() ? ', ' + effortPts(r) + (effortPts(r) === 1 ? ' point' : ' points') : '') : 'Effort not set'}</span></button>${shapes(r.who, 20)}${unassigned(r) || late ? `<span class="minis">${unassigned(r) && HOME.people.length > 1 ? `<button type="button" class="mini" data-act="chore-take" data-id="${r.id}">I’ll take it</button>` : ''}${late ? `<button type="button" class="mini" data-act="routine-snooze" data-id="${r.id}">Push a week</button>` : ''}</span>` : ''}</li>`;
+ return `<li class="card ${whoCls(r.who)} chore"><button type="button" class="tick" data-act="routine-done" data-id="${r.id}" aria-label="Done: ${esc(r.title)}">${TICK}</button><button type="button" class="body" data-act="open-rec" data-id="${r.id}"><span class="ttl" dir="auto">${esc(r.title)}</span><span class="sub">${stateTag(s)} · ${r.next ? (late ? 'was due ' : 'next ') + esc(dayLabel(r.next)) : 'no date'}${r.lastDone ? ' · last ' + esc(dayLabel(r.lastDone)) + (r.lastBy ? ' by ' + esc(pName(r.lastBy)) : '') : ''} · ${esc(who)} · ${e ? esc(EFFORT[e][0]) + (pointsOn() ? ', ' + effortPts(r) + (effortPts(r) === 1 ? ' point' : ' points') : '') : 'Effort not set'}</span></button>${owners(r.who)}${unassigned(r) || late ? `<span class="minis">${unassigned(r) && HOME.people.length > 1 ? `<button type="button" class="mini" data-act="chore-take" data-id="${r.id}">I’ll take it</button>` : ''}${late ? `<button type="button" class="mini" data-act="routine-snooze" data-id="${r.id}">Push a week</button>` : ''}</span>` : ''}</li>`;
 }
 const AWARD_KIND = { routine: 'Chore', task: 'Task', goal: 'Goal', habit: 'Habit', reset: 'Weekly review' };
 function pointsPanel() {

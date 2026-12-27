@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const load = require('./load');
 
 function app() {
- const a = load(['core.js', 'editor.js', 'views1.js', 'views2.js', 'sheets.js', 'actions.js'],
+ const a = load(['core.js', 'editor.js', 'views1.js', 'views2.js', 'notes.js', 'sheets.js', 'actions.js'],
   ['NAV', 'route', 'go', 'navOn', 'act', 'today', 'addDays', 'itemsOn', 'viewHouse', 'viewTasks',
    'viewToday', 'viewGoals', 'viewProjects', 'viewPages', 'viewReset', 'itemsOf', 'shopWeek', 'startOfWeek'],
   'function viewSearch() { return ""; } window.scrollTo = () => {};');

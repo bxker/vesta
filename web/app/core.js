@@ -24,10 +24,13 @@ const qRange = (y, q) => [`${y}-${pad(q * 3 - 2)}-01`, ymd(new Date(y, q * 3, 0)
 
 /* ================= icons ================= */
 const I = {
+ down: 'M6 9l6 6 6-6', dots: 'M5 12h.5M12 12h.5M19 12h.5',
+ tune: 'M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+ check: 'M4 12l5 5L20 6', left: 'M15 6l-6 6 6 6',
  chevron: 'M9 6l6 6-6 6', arrow: 'M4 12h16m-6-6 6 6-6 6', enter: 'M20 5v8H4m5-5-5 5 5 5',
  pin: 'M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0z M14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
  today: 'M12 3v2M12 19v2M5 12H3M21 12h-2M6 6l1.4 1.4M16.6 16.6L18 18M6 18l1.4-1.4M16.6 7.4L18 6M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8z',
- cal: 'M4 6h16v14H4z M4 10h16 M9 3v4 M15 3v4', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+ cal: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M3 10h18M8 3v4M16 3v4M8 15h2', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
  task: 'M9 12l2 2 4-4 M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z',
  goal: 'M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M12 11.5v1',
  meal: 'M7 3v8a2 2 0 0 0 4 0V3 M9 11v10 M16 3c-2 2-2 6 0 8v10', page: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 13h6 M9 17h4', folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', tag: 'M3 11V4a1 1 0 0 1 1-1h7l10 10-8 8z M7.5 7.5h.01', grid: 'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z', rows: 'M4 6h16 M4 12h16 M4 18h16',
@@ -54,7 +57,10 @@ const I = {
  can: 'M7 5h10v14H7z M7 9h10 M7 15h10', clock: 'M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M12 7v5l3 2', photo: 'M4 6h16v13H4z M8 11a2 2 0 1 0 0-4 M4 17l5-5 4 4 3-3 4 4',
  broom: 'M15 3l-4 8 M7 11h8l1.5 10h-11z M10 15v6 M13 15v6', snooze: 'M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M9 9h6l-6 6h6', undo: 'M9 14L4 9l5-5 M4 9h11a5 5 0 0 1 0 10h-3'
 };
-const icon = (k, sz) => `<svg viewBox="0 0 24 24"${sz ? ` width="${sz}" height="${sz}"` : ''} fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${I[k] || k}"/></svg>`;
+// k is a name from I, or a path written in code. Anything else, like an icon name someone saved
+// on a note, gets the note icon: it goes into an attribute, so it must never carry markup.
+const iconPath = k => Object.prototype.hasOwnProperty.call(I, k) ? I[k] : typeof k === 'string' && /^[MmLlHhVvCcSsQqTtAaZz0-9 .,-]+$/.test(k) && /^[Mm]/.test(k) ? k : I.page;
+const icon = (k, sz) => `<svg viewBox="0 0 24 24"${sz ? ` width="${sz}" height="${sz}"` : ''} fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${iconPath(k)}"/></svg>`;
 const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg>';
 const SHAPES = ['M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20z', 'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5z', 'M12 2.5c.6 0 1.1.3 1.4.8l8.3 15.2c.6 1.1-.2 2.5-1.4 2.5H3.7c-1.2 0-2-1.4-1.4-2.5l8.3-15.2c.3-.5.8-.8 1.4-.8z', 'M12 2a5 5 0 0 1 5 5a5 5 0 0 1 0 10a5 5 0 0 1-10 0a5 5 0 0 1 0-10a5 5 0 0 1 5-5z', 'M12 2l3 7h7l-5.5 4.5 2 7.5L12 17l-6.5 4 2-7.5L2 9h7z'];
 const COLOR_NAMES = ['aqua circle', 'orange square', 'green triangle', 'yellow flower', 'blue star'];
@@ -75,6 +81,7 @@ const LINKABLE = ['task', 'event', 'goal', 'project', 'trip', 'bill', 'routine',
 
 /* ================= store ================= */
 const R = new Map();
+let lastSave = Promise.resolve(); // the newest put()'s write, for a caller that must know it landed (notes.js)
 let HOME = { name: 'Our home', people: [{ id: 'p1', name: 'Person 1', c: 2 }, { id: 'p2', name: 'Person 2', c: 0 }] };
 let homeSaved = false; // home/settings exists in the store (until then HOME is the default above)
 const LOGS = new Map();
@@ -101,7 +108,7 @@ function put(rec, verb, detail) {
  R.set(rec.id, rec);
  if (verb !== false) logAct(verb || (prev ? 'edited' : 'added'), rec, detail);
  render();
- if (DB) enqueue('items/' + rec.id, () => DB.doc('items/' + rec.id).set(clean(rec))).catch(writeErr); else saveLocal();
+ if (DB) (lastSave = enqueue('items/' + rec.id, () => DB.doc('items/' + rec.id).set(clean(rec)))).catch(writeErr); else { saveLocal(); lastSave = Promise.resolve(); }
  return rec;
 }
 function patch(id, ch, verb, detail) { const r = R.get(id); if (r) return put({ ...r, ...ch }, verb, detail); }
