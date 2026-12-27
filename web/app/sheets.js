@@ -215,10 +215,11 @@ function sheetTrip(id) {
  openSheet(`${shead(id ? 'Trip details' : 'New trip')}<form data-form="trip" autocomplete="off">
 <label class="field"><span>Trip</span><input type="text" name="title" value="${esc(t.title)}" maxlength="100" required></label>
 <div class="two"><label class="field"><span>Leave</span><input type="date" name="start" value="${esc(t.start || '')}"></label><label class="field"><span>Back</span><input type="date" name="end" value="${esc(t.end || '')}"></label></div>
-<label class="field"><span>Where</span><input type="text" name="where" value="${esc(t.where || '')}" maxlength="100"></label>
+${atlasFields(t)}
 <label class="field"><span>Budget</span><input type="text" name="budget" inputmode="decimal" value="${t.budget ? esc((t.budget / 100).toFixed(2)) : ''}" placeholder="$"></label>
 ${whoPick(t.who)}
 <div class="btns"><button type="submit" class="btn primary">Save</button>${delBtn(id)}</div></form>`);
+ atlasSuggest($('trip-where'));
 }
 
 /* ================= link picker ================= */

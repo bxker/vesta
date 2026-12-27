@@ -216,7 +216,7 @@ ${email()}${newPw('Password')}${hasData ? '' : names()}${submit('Create account'
   }
   function open() {
     document.body.classList.remove('signin'); $('app').innerHTML = '<p style="padding:40px 0;color:#777">Opening your home…</p>';
-    for (const f of ['claude-shim', 'push-client', 'core', 'editor', 'views1', 'views2', 'notes', 'search', 'sheets', 'actions', 'account', 'notices', 'prepared']) { const s = document.createElement('script'); s.src = f + '.js'; s.async = false; document.body.append(s); }
+    for (const f of ['claude-shim', 'push-client', 'core', 'editor', 'views1', 'atlas', 'views2', 'notes', 'search', 'sheets', 'actions', 'account', 'notices', 'prepared']) { const s = document.createElement('script'); s.src = f + '.js'; s.async = false; document.body.append(s); }
   }
 
   if (!window.isSecureContext || !crypto.subtle) {
