@@ -25,9 +25,9 @@ test('the phone header has one Add, and Today adds nothing that floats over it',
  const today = a.viewToday();
  assert.doesNotMatch(today, /quick-add|class="fab/);
  assert.doesNotMatch(file('app/index.html').toString(), /fab/);
- // only the tab bar, the sheets and the toast are fixed: no button floats over the page
+ // only the tab bar, the sheets, the toast and the phone header are fixed: no button floats over the page
  const fixed = [...css.matchAll(/([^{}]+)\{[^}]*position:fixed/g)].map(m => m[1].trim());
- assert.deepEqual(fixed, ['nav.dock', '#sheet', '#toast', '#picker']);
+ assert.deepEqual(fixed, ['nav.dock', '#sheet', '#toast', '#picker', '.top']);
 });
 
 test('the header mark has no dark square, so it reads in light and dark', () => {
@@ -46,6 +46,23 @@ test('the picture has a clear background, and nothing blends or inverts it', () 
  assert.match(css, /img\{max-width:100%\}/);
  // on a phone it's a small strip in the one column, not a second column off the screen
  assert.match(css, /@media\(max-width:660px\)\{[^@]*\.landscape\{grid-column:1;[^}]*max-height:56px/);
+});
+
+test('the phone header is a solid bar fixed at the top, so iOS 26 has a colour for the status bar instead of a blur', () => {
+ const block = /@media\(max-width:859px\)\{([^@]*?)\n\}/.exec(css)[1];
+ const top = /\n \.top\{([^}]*)\}/.exec(block)[1];
+ for (const rule of ['position:fixed', 'top:0', 'left:0', 'right:0', 'height:var(--bar)', 'background-color:var(--bg)', 'padding:max(12px,env(safe-area-inset-top))']) assert.ok(top.includes(rule), rule);
+ assert.doesNotMatch(top, /backdrop-filter|transparent|opacity/);
+ assert.match(block, /--bar:calc\(44px \+ max\(12px,env\(safe-area-inset-top\)\)\)/);
+ // the page leaves the bar's height free, and scrolls things clear of it
+ assert.match(block, /\n main\{padding:var\(--bar\) var\(--side\) /);
+ assert.match(block, /\n html\{scroll-padding-top:var\(--bar\)\}/);
+ // the editor's toolbar pins below the bar, not under it
+ assert.match(block, /\n #app \.rte \.tb\{top:var\(--bar\)\}/);
+ // landscape: the sides keep clear of the notch
+ assert.match(block, /--side:max\(clamp\(16px,4vw,32px\),env\(safe-area-inset-left\),env\(safe-area-inset-right\)\)/);
+ assert.match(block, /\n body\.signin main\{padding-top:0\}/);
+ assert.doesNotMatch(css, /scroll-margin-top:72px/);
 });
 
 test('iPhone sizes: 17pt text, a 49pt tab bar over the home indicator, fields that don\'t zoom', () => {

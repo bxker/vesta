@@ -60,8 +60,9 @@ func (a *Accounts) NeedsSetup() bool {
 }
 
 type NewHousehold struct {
-	Key   string `json:"key"`
-	Label string `json:"label"`
+	Key       string `json:"key"`
+	Label     string `json:"label"`
+	Encrypted bool   `json:"encrypted"`
 }
 
 func (n NewHousehold) ok() bool { return isSealed(n.Key) && isSealed(n.Label) }
@@ -89,7 +90,7 @@ func (a *Accounts) Setup(code string, s Signup, h NewHousehold, device string) (
 		if err != nil {
 			return err
 		}
-		hh := &Household{ID: randomID(9), Label: h.Label, Created: a.now().UnixMilli()}
+		hh := &Household{ID: randomID(9), Label: h.Label, Created: a.now().UnixMilli(), Encrypted: h.Encrypted}
 		a.st.Households[hh.ID] = hh
 		a.st.Members = append(a.st.Members, member{Account: x.ID, Household: hh.ID, Owner: true, Key: h.Key, Joined: a.now().UnixMilli()})
 		token, a.firstCode = a.newSession(x.ID, device), ""

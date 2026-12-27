@@ -706,7 +706,15 @@ nav.dock button[aria-current=page]{font-weight:600}
 nav.dock button[aria-current=page] .pill{background:none}
 nav.dock .bub{top:-2px;right:-11px}
 @media(max-width:859px){
- .top{min-height:44px}
+ /* iOS 26 blurs the top of a Home Screen app unless a solid, full-width bar fixed at the very
+    top gives it a colour. So the phone header is that bar: opaque, fixed, edge to edge. --bar
+    is its height, which the page leaves free at the top and scrolls things clear of. */
+ :root{--bar:calc(44px + max(12px,env(safe-area-inset-top)));--side:max(clamp(16px,4vw,32px),env(safe-area-inset-left),env(safe-area-inset-right))}
+ html{scroll-padding-top:var(--bar)}
+ main{padding:var(--bar) var(--side) calc(var(--dock) + 24px)}
+ .top{position:fixed;top:0;left:0;right:0;z-index:5;height:var(--bar);background-color:var(--bg);padding:max(12px,env(safe-area-inset-top)) calc(max(0px,(100% - 48rem) / 2) + var(--side)) 0}
+ #app .rte .tb{top:var(--bar)}
+ body.signin main{padding-top:0}
  .top .r{gap:0}
  .ws{min-height:44px;gap:7px;font-size:23px;letter-spacing:-.03em}
  .ws .mark{width:24px;height:27px}

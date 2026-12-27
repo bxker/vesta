@@ -134,7 +134,15 @@ func (o *outbox) take(t *testing.T, phones map[string]phone) []string {
 }
 
 func pushSetup(t *testing.T) (*testkit.Kit, *outbox, map[string]phone) {
+	return pushSetupIn(t, false)
+}
+
+// pushSetupIn is pushSetup in a new encrypted household, when encrypted.
+func pushSetupIn(t *testing.T, encrypted bool) (*testkit.Kit, *outbox, map[string]phone) {
 	f := testkit.Setup(t)
+	if encrypted {
+		f.Encrypted()
+	}
 	o := &outbox{status: 201}
 	f.Push.SetTransport(o)
 	phones := map[string]phone{}

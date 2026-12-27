@@ -83,6 +83,15 @@ func (f *Kit) SignUp() {
 	f.HID = f.Accounts.All()[0].ID
 }
 
+// Encrypted makes a new encrypted household as the current person, and points API at it.
+func (f *Kit) Encrypted() string {
+	f.Helper()
+	var out struct{ Household string }
+	f.OK(json.Unmarshal([]byte(f.Want(200, f.Do("POST", "/api/auth/household", JSON, `{"key":"`+Sealed+`","label":"`+Sealed+`","encrypted":true}`))), &out))
+	f.HID = out.Household
+	return out.Household
+}
+
 // API is a route in the current household.
 func (f *Kit) API(route string) string { return "/api/h/" + f.HID + "/" + route }
 

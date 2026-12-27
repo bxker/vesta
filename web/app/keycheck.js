@@ -28,7 +28,14 @@ const KeyCheck = (() => {
   }
   // A notice prepared on a device (notices.js), opened here. null if it can't be. Needs vault.js.
   async function openNotice(ref, o = {}) {
-    const d = { me, kept: Keys.kept, ...o };
+    const d = { me, kept: Keys.kept, ms: 8000, ...o };
+    let timer;
+    const late = new Promise(ok => { timer = setTimeout(() => ok(null), d.ms); });
+    const m = await Promise.race([opening(ref, d), late]);
+    clearTimeout(timer);
+    return m;
+  }
+  async function opening(ref, d) {
     try {
       const user = await d.me(), key = user && user.signedIn && await d.kept(user.account);
       const h = key && (user.households || []).find(x => x.id === ref.h);

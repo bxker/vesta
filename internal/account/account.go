@@ -78,6 +78,8 @@ type Household struct {
 	Label   string `json:"label"` // its name, sealed with the household key
 	Dir     string `json:"dir"`   // under DATA_DIR; "" for the first household
 	Created int64  `json:"created"`
+	// Encrypted: the server keeps only documents and photos sealed with the household key.
+	Encrypted bool `json:"encrypted,omitempty"`
 }
 
 type member struct {

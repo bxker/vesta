@@ -2,10 +2,12 @@ package push
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"regexp"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/bxker/vesta/internal/account"
@@ -219,4 +221,87 @@ func (p *Service) sample(d Device, now time.Time) *sealedRef {
 		}
 	}
 	return best
+}
+
+/* ---------- encrypted households: only what devices prepared ---------- */
+
+// What a notification shows when the device can't open what it carries.
+const (
+	cantOpenTitle = "Vesta"
+	cantOpenBody  = "You have a reminder. Open Vesta to see it."
+)
+
+// sendPrepared sends the household's prepared notices that fell due in (from, now].
+func (p *Service) sendPrepared(ctx context.Context, h account.Household, targets []target, from, now time.Time) {
+	p.mu.Lock()
+	var due []Prepared
+	if s := p.st.Prepared[h.ID]; s != nil {
+		for _, n := range s.Notices {
+			if n.At > from.UnixMilli() && n.At <= now.UnixMilli() {
+				due = append(due, n)
+			}
+		}
+	}
+	p.mu.Unlock()
+	for _, n := range due {
+		key := scoped(h, "p:"+n.ID+":"+strconv.FormatInt(n.At, 10))
+		p.mu.Lock()
+		_, sent := p.st.Sent[key]
+		p.st.Sent[key] = now.UnixMilli()
+		p.mu.Unlock()
+		if sent {
+			continue
+		}
+		for _, d := range targets {
+			if d.gets(n) {
+				p.notify(ctx, h, d, message{Title: cantOpenTitle, Body: cantOpenBody, Tag: n.ID, URL: "/", Sealed: &sealedRef{h.ID, keyVersion, n.ID, n.Text}}, n.Urgency)
+			}
+		}
+	}
+}
+
+var (
+	errNotEncrypted = errors.New("this household isn't encrypted")
+	errTooSoon      = errors.New("too soon")
+)
+
+const notifyEvery = 20 * time.Second
+
+// Notify sends what a device says it changed, sealed, to the other members' devices that want
+// changes by others. In a readable household the server works that out itself.
+func (p *Service) Notify(h account.Household, by, id, text string) error {
+	switch {
+	case !h.Encrypted:
+		return errNotEncrypted
+	case !noticeID.MatchString(id) || len(text) > sampleMost || !sealedText.MatchString(text):
+		return errors.New("not a sealed notice")
+	}
+	now, who := time.Now(), h.ID+"/"+by
+	p.mu.Lock()
+	last, ok := p.notified[who]
+	if !ok || now.Sub(last) >= notifyEvery {
+		p.notified[who] = now
+	}
+	p.mu.Unlock()
+	if ok && now.Sub(last) < notifyEvery {
+		return errTooSoon
+	}
+	m := message{Title: cantOpenTitle, Body: "Something changed. Open Vesta to see it.", Tag: id, URL: "/#activity", Sealed: &sealedRef{h.ID, keyVersion, id, text}}
+	for _, d := range p.targets(h.ID, func(pr Prefs) bool { return pr.Changes }) {
+		if d.to.Account != by {
+			p.notify(context.Background(), h, d, m, "normal")
+		}
+	}
+	return nil
+}
+
+// NotifyError says how a refused Notify should be answered: status and code.
+func NotifyError(err error) (int, string) {
+	switch {
+	case errors.Is(err, errNotEncrypted):
+		return 409, "not_encrypted"
+	case errors.Is(err, errTooSoon):
+		return 429, "too_soon"
+	}
+	return 400, "invalid_argument"
 }
