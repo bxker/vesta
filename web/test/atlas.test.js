@@ -42,6 +42,7 @@ test('both app entry points load Atlas before trip actions', () => {
   equal(scripts.indexOf('atlas') > scripts.indexOf('core'),true);
   equal(scripts.indexOf('actions') > scripts.indexOf('atlas'),true);
   equal(scripts.includes('search'),true);
+  equal(scripts.indexOf('atlasmap') > scripts.indexOf('atlas') && scripts.indexOf('atlasmap') < scripts.indexOf('actions'),true);
  }
  equal(html.includes('href="atlas.css"'),true);
 });
@@ -58,3 +59,44 @@ test('every suggested label resolves back to its own city', () => {
  equal(a.atlasSummary(rows).states.has('District of Columbia'),false);
 });
 
+
+test('trip editor offers a map and keeps a custom point until explicitly cleared', () => {
+ const a = load(['core.js','editor.js','views1.js','atlas.js','atlasmap.js','views2.js','notes.js','search.js','sheets.js','actions.js'],
+  ['sheetTrip','atlasIndex','atlasFields','atlasPlace','act'], 'window.scrollTo = () => {};');
+ a.setHome({people:[{id:'a',name:'Ana',c:0}]});
+ a.setMe('a');
+ a.setLoaded();
+ a.atlasIndex([['Paris','','France',48,2]]);
+ const record = {type:'trip', id:'t', title:'Cabin',where:'Paris',start:'2024-05-08',pin:[0,-12],who:[]};
+ a.R.set('t',record);
+ const html = a.atlasFields(record);
+ equal(html.includes('id="choose-pin"'),true);
+ equal(/name="(lat|lon)"/.test(html),false);
+ a.els['trip-where'] = {value:'Paris'};
+ const submit = ()=>{
+  const form = {dataset:{form:'trip'}, title:{value:'Cabin'}, start:{value:'2024-05-08'}, where:{value:'Paris'}};
+  a.fire('submit',{target:form,preventDefault(){}});
+ };
+ a.sheetTrip('t');
+ submit();
+ equal(a.atlasPlace(a.R.get('t')).lon,-12);
+ a.sheetTrip('t');
+ a.act('clear-pin',{dataset:{}});
+ equal(a.atlasPlace(a.R.get('t')).lon,-12);
+ submit();
+ equal(a.R.get('t').pin,null);
+ equal(a.atlasPlace(a.R.get('t')).city,'Paris');
+});
+
+test('the local map has a city label order and readable geographic layers', () => {
+ const base = require('../app/regions.json');
+ const cities = require('../app/cities.json');
+ equal(new Set(base.order).size,cities.length);
+ equal(base.order.every(i=>Boolean(cities[i])),true);
+ const data = require('node:fs').readFileSync(require('node:path').join(__dirname,'../app/region-lines.gz'));
+ const lines = JSON.parse(require('node:zlib').gunzipSync(data));
+ for (const key of ['roads','rivers','borders']) {
+  equal(lines[key].length>0,true);
+  equal(lines[key].every(([w,s,e,n,path])=>w<=e && s<=n && path.length>=2),true);
+ }
+});

@@ -25,7 +25,8 @@ function viewProjects() {
  const past = active.filter(finished), current = active.filter(p => !finished(p));
  const tg = goals().filter(g => g.category === 'Travel' && !g.cadence && !ts.some(x => (x.links || []).includes(g.id)));
  const homeGoals = goals().filter(g => g.category === 'Home' && !g.cadence && !ps.some(p => (p.links || []).includes(g.id)));
- const header = `<div class="headrow"><h1 id="screen-title" tabindex="-1">Projects</h1><button type="button" class="btn sm primary" data-act="new-plan">${icon('plus', 16)} New project</button></div>
+ const header = (filter === 'atlas' ? `<div class="headrow"><h1 id="screen-title" tabindex="-1">Travel atlas</h1>${readOnly ? '' : `<button type="button" class="btn sm primary" data-act="new-trip">${icon('plus',16)} Add trip</button>`}</div>` :
+ `<div class="headrow"><h1 id="screen-title" tabindex="-1">Projects</h1><button type="button" class="btn sm primary" data-act="new-plan">${icon('plus', 16)} New project</button></div>`) + `
  <div class="seg" role="group" aria-label="Project type">${[['all','All'],['projects','General'],['trips','Trips'],['atlas','Map']].map(([k,l]) => `<button type="button" data-act="plan-filter" data-id="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>`;
  if (filter === 'atlas') return header + viewAtlas();
  return header + `<div class="project-list">${current.map(projectRow).join('') || '<p class="empty">No active projects here.</p>'}</div>
@@ -35,7 +36,7 @@ function viewProjects() {
 `;
 }
 function projectDetail(p) {
- const back = `<button type="button" class="back" data-act="nav" data-v="projects">‹ Projects</button>`;
+ const back = `<button type="button" class="back" data-act="nav" data-v="projects">‹ ${U.planFilter === 'atlas' ? 'Travel atlas' : 'Projects'}</button>`;
  if (!p || !['project','trip'].includes(p.type)) return back + '<p class="empty">This project was deleted. You can restore it from Activity.</p>';
  const trip = p.type === 'trip', ts = projTasks(p).sort((a, b) => (+!!a.done - +!!b.done) || byDeadline({r:a,due:a.due}, {r:b,due:b.due}));
  const d = ts.filter(k => k.done).length, b = +p.budget || 0, s = spent(p), chosen = (p.quotes || []).find(q => q.chosen);
@@ -272,7 +273,9 @@ function render(force) {
   else entryDrafts.delete(entry.dataset.draft);
  }
  $('app').setAttribute?.('data-view', U.view);
+ if (typeof mountAtlas === 'function') unmountAtlas();
  $('app').innerHTML = top + claimBox + note + V();
+ if (typeof mountAtlas === 'function' && $('app').querySelector('#atlas-map')) mountAtlas();
  const nextEntry = $('app').querySelector('input[data-draft]');
  if (nextEntry) {
   nextEntry.value = entryDrafts.get(nextEntry.dataset.draft) || '';

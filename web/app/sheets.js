@@ -211,7 +211,7 @@ ${id ? '' : linkField([])}
 }
 function sheetTrip(id) {
  const t = id ? R.get(id) : { title: '', start: '', end: '', where: '', who: [], links: [] };
- U.sheet = { kind: 'trip', id };
+ U.sheet = { kind: 'trip', id, pin: Array.isArray(t.pin) && atlasPlace(t) ? t.pin : null };
  openSheet(`${shead(id ? 'Trip details' : 'New trip')}<form data-form="trip" autocomplete="off">
 <label class="field"><span>Trip</span><input type="text" name="title" value="${esc(t.title)}" maxlength="100" required></label>
 <div class="two"><label class="field"><span>Leave</span><input type="date" name="start" value="${esc(t.start || '')}"></label><label class="field"><span>Back</span><input type="date" name="end" value="${esc(t.end || '')}"></label></div>
@@ -239,6 +239,7 @@ function drawPicker() {
  $('picklist').innerHTML = rs.length ? rs.map(r => `<button type="button" class="pick ${tCls(r)}" data-act="pick-one" data-id="${r.id}"><span class="ic">${icon(tIcon(r.type))}</span><span><b>${esc(r.title || 'Untitled')}</b><small>${esc(recordName(r))} · ${esc(subOf(r))}</small></span></button>`).join('') : '<p class="empty" style="margin-top:12px">Nothing matches.</p>';
 }
 function closePicker() {
+ if (typeof disposePinPicker === 'function') disposePinPicker();
  $('picker').classList.remove('on');
  syncDialogs();
  pickCb = null;

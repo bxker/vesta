@@ -72,3 +72,25 @@ Vesta was first called Eavesfold, then Pino. Two old names stay in the code on p
 - `pino/v1` in how keys are derived and sealed. Changing it would make every existing password,
   recovery code and key useless.
 - `@eavesfold` in calendar UIDs. Changing it would duplicate events in calendars that have them.
+
+### Travel atlas
+
+The trip editor and history share the existing destination and optional numeric
+pin pair on each trip. Only saving the trip writes changes. The map reads the
+same household records as the trip list. The base layer, city index and
+regional lines load on demand from the same origin. A single regional file
+avoids a request per location. Browsers without gzip stream support still
+show countries, cities and pins. Geography is approximate and intended for
+travel history.
+
+- Leaflet 1.9.4 is served from `web/app/vendor/leaflet` with its BSD license.
+  The JS and CSS come from the npm distribution. Custom markers and controls
+  need no default Leaflet images.
+- [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) supplies
+  public-domain geography. Run `node web/tools/atlas-data.js` with Node 20+
+  from the repository root to regenerate the layers against the existing
+  city index. This is a maintainer task. Normal builds require no downloads.
+- The picker can request image tiles from `https://tile.openstreetmap.org`
+  only after confirmation for that dialog. It uses origin-only referrers,
+  attribution and ordinary browser caching. The local layer remains available
+  if tiles fail. See the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
