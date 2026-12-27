@@ -25,9 +25,10 @@ function viewProjects() {
  const past = active.filter(finished), current = active.filter(p => !finished(p));
  const tg = goals().filter(g => g.category === 'Travel' && !g.cadence && !ts.some(x => (x.links || []).includes(g.id)));
  const homeGoals = goals().filter(g => g.category === 'Home' && !g.cadence && !ps.some(p => (p.links || []).includes(g.id)));
- return `<div class="headrow"><h1 id="screen-title" tabindex="-1">Projects</h1><button type="button" class="btn sm primary" data-act="new-plan">${icon('plus', 16)} New project</button></div>
- <div class="seg" role="group" aria-label="Project type">${[['all','All'],['projects','General'],['trips','Trips']].map(([k,l]) => `<button type="button" data-act="plan-filter" data-id="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>
- <div class="project-list">${current.map(projectRow).join('') || '<p class="empty">No active projects here.</p>'}</div>
+ const header = `<div class="headrow"><h1 id="screen-title" tabindex="-1">Projects</h1><button type="button" class="btn sm primary" data-act="new-plan">${icon('plus', 16)} New project</button></div>
+ <div class="seg" role="group" aria-label="Project type">${[['all','All'],['projects','General'],['trips','Trips'],['atlas','Map']].map(([k,l]) => `<button type="button" data-act="plan-filter" data-id="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>`;
+ if (filter === 'atlas') return header + viewAtlas();
+ return header + `<div class="project-list">${current.map(projectRow).join('') || '<p class="empty">No active projects here.</p>'}</div>
  ${past.length ? `<details class="more"><summary>Finished (${past.length})</summary>${past.map(projectRow).join('')}</details>` : ''}
  ${tg.length && filter !== 'projects' ? `<button type="button" class="btn wide" data-act="trips-from-goals">Create trips from travel goals (${tg.length})</button>` : ''}
  ${homeGoals.length && filter !== 'trips' ? `<div class="empty" style="margin-top:14px">You have ${homeGoals.length} Home goals (${homeGoals.slice(0, 3).map(g => esc(g.title)).join(', ')}${homeGoals.length > 3 ? '…' : ''}). <button type="button" class="btn primary wide" data-act="projects-from-goals">Turn them into projects</button></div>` : ''}
