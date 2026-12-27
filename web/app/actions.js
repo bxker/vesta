@@ -202,17 +202,8 @@ function act(a, el) {
   case 'bill-paid': billPaid(id); if (el.dataset.close) closeSheet(); break;
   /* projects */
   case 'atlas-pin': U.atlasDestination = id; render(); document.querySelector('[data-atlas="atlasDestination"]').focus(); break;
-  case 'atlas-zoom': {
-   const box = document.querySelector('.atlas-scroll');
-   const x = (box.scrollLeft + box.clientWidth/2) / box.scrollWidth;
-   const y = (box.scrollTop + box.clientHeight/2) / box.scrollHeight;
-   U.atlasZoom = Number(id);
-   box.firstElementChild.style.width = 100 * U.atlasZoom + '%';
-   box.scrollLeft = x * box.scrollWidth - box.clientWidth/2;
-   box.scrollTop = y * box.scrollHeight - box.clientHeight/2;
-   for (const b of document.querySelectorAll('[data-act="atlas-zoom"]')) b.setAttribute('aria-pressed', b === el);
-   break;
-  }
+  case 'choose-pin': openPinPicker(); break;
+  case 'clear-pin': U.sheet.pin = null; atlasSuggest($('trip-where')); break;
   case 'plan-filter': U.planFilter = id; if (U.view === 'trips') go('projects'); else render(); break;
   case 'plan-panel': U.planPanel = id; render(); break;
   case 'new-plan': openSheet(shead('New project') + `<button type="button" class="menu-row" data-act="new-project">${icon('folder', 20)}General project${icon('chevron',16)}</button>
@@ -421,11 +412,7 @@ document.addEventListener('submit', e => {
   case 'project': { if (!v('title')) return; const b = base('pj', { type: 'project', expenses: [], quotes: [], photos: [], notes: '', links: readLinks(f) }); const r = put({ ...b, title: v('title'), status: v('status'), area: v('area'), start: v('start'), due: v('due'), budget: parseMoney(v('budget')), who: readWho(f) }); closeSheet(); if (!s.id) go('projects', r.id); return; }
   case 'trip': {
    if (!v('title') || readOnly) return;
-   const lat = v('lat'), lon = v('lon');
-   if ((lat || lon) && (!lat || !lon || !atlasCoords(Number(lat),Number(lon)))) {
-    toast('Enter both latitude and longitude, or clear both.'); return;
-   }
-   let st = v('start'), en = v('end'); if (st && en && en < st) [st, en] = [en, st]; const b = base('tr', { type: 'trip', links: [], notes: '' }); const r = put({ ...b, title: v('title'), start: st, end: en || st, budget: parseMoney(v('budget')), where: v('where'), pin: lat ? [Number(lat),Number(lon)] : null, who: readWho(f) }); closeSheet(); if (!s.id) go('trips', r.id); return; }
+   let st = v('start'), en = v('end'); if (st && en && en < st) [st, en] = [en, st]; const b = base('tr', { type: 'trip', links: [], notes: '' }); const r = put({ ...b, title: v('title'), start: st, end: en || st, budget: parseMoney(v('budget')), where: v('where'), pin: s.pin || null, who: readWho(f) }); closeSheet(); if (!s.id) go('trips', r.id); return; }
   case 'import': { const p = U.imp; if (!p) return; const who = readWho(f), src = v('source') || 'Imported'; let n = 0; for (const x of p.events) { const id = 'ics_' + hash((x.uid || x.title + x.date) + '|' + src); const prev = R.get(id); put({ ...(prev || {}), id, type: 'event', title: x.title, date: x.date, start: x.start || '', end: x.end || '', repeat: x.repeat || '', until: x.until || '', where: x.where || '', who: prev ? prev.who : who, notes: prev ? prev.notes : '', links: prev ? prev.links : [], source: src }, false); n++; } logAct('imported', { id: 'cal', type: 'event', title: src }, n + ' events'); closeSheet(); toast('Imported ' + n + ' events from ' + src); return; }
   case 'export': { const o = { tasks: f.tasks.checked, bills: f.bills.checked, routines: f.routines.checked, goals: f.goals.checked, habits: f.habits.checked, daily: f.daily.checked, ev: v('ev') }; const h = JSON.parse(JSON.stringify(HOME)); h.exportOpts = o; if (JSON.stringify(HOME.exportOpts) !== JSON.stringify(o)) saveHome(h); saveFile('vesta-home.ics', buildIcs(o), 'text/calendar'); return; }
   case 'family': { const h = JSON.parse(JSON.stringify(HOME)); h.name = v('home') || 'Our home'; h.people.forEach((p, i) => { const n = v('n' + i); if (n) p.name = n; }); saveHome(h, 'edited'); toast('Saved'); return; }

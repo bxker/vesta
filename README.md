@@ -44,6 +44,23 @@ All data is in `/data`. Back that folder up, and never commit any of it:
 Phone notifications need https. On iPhone, add the app to the Home Screen and turn them on
 from there, in Family & settings.
 
+## Travel atlas
+
+**Projects → Map** shows trips the day after you get back. For a day trip, the departure
+date is enough. Tap a group to zoom in, or a single destination to see its visits.
+Trips without a matching city stay in the list.
+
+In a trip, choose **Choose on map** or **Adjust pin**. Search for a city, tap to drop a
+pin, or drag it into place. With a keyboard, focus the map, pan with the arrow keys
+and press Enter. Choose **Use pin**, then **Save**. A custom pin stays put when you
+rename the destination. Remove it to use city matching again. Country and US state
+counts use city matches only.
+
+Vesta serves the map and city search locally. The optional **Street map** asks before
+requesting OpenStreetMap tiles. If you accept, the tile server receives your IP address,
+the Vesta site origin and the area you view until you close that picker. Vesta sends
+no trip details or search terms to the tile server.
+
 ## Backups
 
 With `VESTA_BACKUP_DIR` set, Vesta writes `vesta-<date>.tar.gz` there every night at 3:00, and one
