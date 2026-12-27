@@ -763,3 +763,21 @@ nav.dock .bub{top:-2px;right:-11px}
 }
 /* below 16px, iPhone and iPad zoom in on a field when it's tapped, and stay zoomed in */
 @media(pointer:coarse){.filters select,.shopping-tools select{font-size:16px}}
+
+/* The weather on Today's picture (views1.js WEATHER): the drawing without its sky, over a sky drawn
+   here. Three layers behind the drawing: the sun or moon (--orb), the weather (--wx) and the sky
+   by time of day (--sky). Each var is a whole background layer. */
+.landscape.weather{border-radius:14px;background:var(--orb),var(--wx),var(--sky);
+ --sun:radial-gradient(circle closest-side,#f6bd4f 0 80%,#f6bd4f00 88%) 9% 18%/24% 42% no-repeat;
+ --orb:var(--sun);--wx:none;--sky:linear-gradient(#9fcdee,#e2f1fb) #bfe0f5}
+.landscape.weather.t-dawn{--orb:radial-gradient(circle closest-side,#f39a4b 0 80%,#f39a4b00 88%) 9% 62%/24% 42% no-repeat;--sky:linear-gradient(#f2b99a,#fbe3cc) #f6cdb2}
+.landscape.weather.t-dusk{--orb:radial-gradient(circle closest-side,#f39a4b 0 80%,#f39a4b00 88%) 9% 62%/24% 42% no-repeat;--sky:linear-gradient(#d98e6e,#f3c49c) #e4a882}
+.landscape.weather.t-night{--orb:radial-gradient(circle closest-side,#f3efd9 0 72%,#f3efd900 80%) 9% 18%/24% 42% no-repeat;--wx:radial-gradient(circle,#fff 0 1px,#fff0 1.6px) 0 0/31px 19px;--sky:linear-gradient(#2a3a63,#4a5b86) #33446f;filter:brightness(.72) saturate(.8)}
+/* clouds: two soft puffs; grey cloud cover hides the sun and moon when it's overcast or wet */
+.landscape.weather.w-cloudy{--wx:radial-gradient(ellipse closest-side,#fffffff2 0 66%,#fff0 72%) 30% 12%/22% 30% no-repeat,radial-gradient(ellipse closest-side,#fffffff2 0 66%,#fff0 72%) 78% 8%/18% 26% no-repeat}
+.landscape.weather:is(.w-overcast,.w-rain,.w-storm,.w-snow,.w-fog){--orb:radial-gradient(ellipse closest-side,#e9edf0 0 66%,#e9edf000 72%) 22% 6%/34% 40% no-repeat,radial-gradient(ellipse closest-side,#dfe4e8 0 66%,#dfe4e800 72%) 70% 4%/40% 44% no-repeat;--sky:linear-gradient(#9aa6b2,#cfd6dc) #a9b3bd}
+.landscape.weather.w-rain{--wx:repeating-linear-gradient(105deg,#fff0 0 9px,#ffffff70 9px 10px)}
+.landscape.weather.w-storm{--wx:repeating-linear-gradient(105deg,#fff0 0 6px,#ffffff80 6px 7px);filter:brightness(.82) saturate(.85)}
+.landscape.weather.w-snow{--wx:radial-gradient(circle,#fff 0 1.6px,#fff0 2.2px) 0 0/23px 17px,radial-gradient(circle,#fff 0 1.2px,#fff0 1.8px) 11px 8px/23px 17px}
+.landscape.weather.w-fog{--wx:none;--sky:linear-gradient(#d5dbe0,#eef1f3) #dfe4e8;filter:contrast(.78) brightness(1.04) saturate(.75)}
+.landscape.weather.t-night:is(.w-overcast,.w-rain,.w-storm,.w-snow,.w-fog){--sky:linear-gradient(#3a4252,#59616f) #474f5e;filter:brightness(.62) saturate(.7)}
