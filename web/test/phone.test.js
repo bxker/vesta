@@ -187,4 +187,8 @@ test('the image build stamps the release into the page and its stylesheet', () =
  assert.ok(page.includes('<link rel="stylesheet" href="app.css">'));
  assert.ok(docker.includes('name=\\"vesta-build\\" content=\\"\\"'));
  assert.ok(docker.includes('s/href=\\"app.css\\"/href=\\"app.css?v=$VERSION\\"/'));
+ // notes.css too (notes.js), so old notes styles can't outlive an update.
+ assert.ok(page.includes('<link rel="stylesheet" href="notes.css">'));
+ assert.ok(docker.includes('s/href=\\"notes.css\\"/href=\\"notes.css?v=$VERSION\\"/'));
+ assert.ok(docker.includes('grep -q "notes.css?v=$VERSION"'));
 });

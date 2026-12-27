@@ -53,6 +53,8 @@ jobs:
           curl -fsS localhost:8080/ | grep -q '<meta name="vesta-build" content="9.9.9">'
           curl -fsS localhost:8080/ | grep -q 'href="app.css?v=9.9.9"'
           curl -fsS -o /dev/null 'localhost:8080/app.css?v=9.9.9'
+          curl -fsS localhost:8080/ | grep -q 'href="notes.css?v=9.9.9"'
+          curl -fsS -o /dev/null 'localhost:8080/notes.css?v=9.9.9'
           # Set up through the API. The server can't look inside keys, so zeros of the right length do.
           api() { curl -fsS -b jar -c jar -H 'X-Vesta: 1' -H 'Content-Type: application/json' "$@"; }
           zeros() { printf "%0$1d" 0 | tr 0 A; }
