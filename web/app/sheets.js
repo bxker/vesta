@@ -1,16 +1,31 @@
 'use strict';
 /* ================= sheets ================= */
-let sheetFocus = null;
+let sheetFocus = null, pickerFocus = null;
+// Keep keyboard and assistive technology navigation inside the topmost dialog.
+function syncDialogs() {
+ const picker = $('picker').classList.contains('on');
+ const modal = picker || $('sheet').classList.contains('on');
+ for (const id of ['app', 'dock', 'side']) $(id).inert = modal;
+ $('sheet').inert = picker;
+ document.body.style.overflow = modal ? 'hidden' : '';
+}
 function openSheet(html) {
- sheetFocus = document.activeElement;
+ if (!$('sheet').classList.contains('on')) sheetFocus = document.activeElement;
  $('toast').classList.remove('show');
  $('sheet-in').innerHTML = '<div class="grab"></div>' + html;
  $('sheet').classList.add('on');
- document.body.style.overflow = 'hidden';
+ syncDialogs();
  const f = $('sheet-in').querySelector('input[type=text]');
- setTimeout(() => (f || $('sheet-title')).focus(), 40);
+ const focus = f || $('sheet-title');
+ if (focus) focus.focus({ preventScroll: true });
 }
-function closeSheet() { $('sheet').classList.remove('on'); document.body.style.overflow = ''; U.sheet = null; if (sheetFocus && document.contains(sheetFocus)) sheetFocus.focus({ preventScroll: true }); }
+function closeSheet() {
+ $('sheet').classList.remove('on');
+ syncDialogs();
+ U.sheet = null;
+ if (sheetFocus && document.contains(sheetFocus)) sheetFocus.focus({ preventScroll: true });
+ sheetFocus = null;
+}
 const shead = t => `<div class="shead"><h1 id="sheet-title" tabindex="-1">${t}</h1><button type="button" class="round" data-act="close" aria-label="Close">${icon('x', 20)}</button></div>`;
 const whoPick = sel => `<div class="field"><span>Who</span><div class="who" role="group" aria-label="Who">${HOME.people.map(p => `<button type="button" class="${pc(p.id)}" data-act="toggle-who" data-id="${esc(p.id)}" aria-pressed="${whoList(sel).includes(p.id)}">${shape(p.id, 18)}${esc(p.name)}</button>`).join('')}</div><input type="hidden" name="who" value="${esc(whoList(sel).join(','))}"></div>`;
 const readWho = f => (f.who ? f.who.value : '').split(',').filter(Boolean);
@@ -51,7 +66,7 @@ ${notesField(e.notes)}
 }
 const REPEATS = [['', 'Doesn’t repeat'], ['1 days', 'Every day'], ['1 weeks', 'Every week'], ['2 weeks', 'Every 2 weeks'], ['1 months', 'Every month'], ['3 months', 'Every 3 months'], ['1 years', 'Every year'], ['other', 'Something else…']];
 function sheetTask(id, o = {}) {
- const k = id ? R.get(id) : { title: o.title || '', due: o.due || '', time: '', who: U.who === 'all' ? [me()] : [U.who], project: o.project || (U.view === 'tasks' ? U.taskProject : '') || '', notes: '', links: o.links || [] };
+ const k = id ? R.get(id) : { title: o.title || '', due: o.due || '', time: o.time || '', every: o.every || 0, unit: o.unit || '', who: U.who === 'all' ? [me()] : [U.who], project: o.project || (U.view === 'tasks' ? U.taskProject : '') || '', notes: '', links: o.links || [] };
  U.sheet = { kind: 'task', id };
  openSheet(`${shead(id ? 'Task' : 'New task')}<form data-form="task" autocomplete="off">
 <label class="field"><span>Task</span><input type="text" name="title" value="${esc(k.title)}" maxlength="140" required></label>
@@ -209,9 +224,10 @@ ${whoPick(t.who)}
 /* ================= link picker ================= */
 let pickCb = null;
 function openPicker(exclude, cb) {
+ pickerFocus = document.activeElement;
  pickCb = cb; U.pickQ = ''; U.pickT = '';
  $('picker-in').innerHTML = `<div class="shead"><h1 id="picker-title" tabindex="-1" style="font-size:24px">Link to…</h1><button type="button" class="round" data-act="pick-close" aria-label="Close">${icon('x', 20)}</button></div><div class="inline"><label class="vh" for="pickq">Search</label><input type="text" id="pickq" placeholder="Search tasks, events, goals, pages…" autocomplete="off"></div><div class="seg" role="group" aria-label="Type" id="pickt"></div><div id="picklist" data-ex="${esc(exclude.join(','))}"></div>`;
- $('picker').classList.add('on'); drawPicker(); setTimeout(() => $('pickq').focus(), 40);
+ $('picker').classList.add('on'); syncDialogs(); drawPicker(); $('pickq').focus();
 }
 function drawPicker() {
  const ex = new Set(($('picklist').dataset.ex || '').split(','));
@@ -221,7 +237,13 @@ function drawPicker() {
  const rs = [...R.values()].filter(r => LINKABLE.includes(r.type) && !ex.has(r.id) && (!tf || r.type === tf) && (!q || String(r.title || '').toLowerCase().includes(q))).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 40);
  $('picklist').innerHTML = rs.length ? rs.map(r => `<button type="button" class="pick ${tCls(r)}" data-act="pick-one" data-id="${r.id}"><span class="ic">${icon(tIcon(r.type))}</span><span><b>${esc(r.title || 'Untitled')}</b><small>${esc(recordName(r))} · ${esc(subOf(r))}</small></span></button>`).join('') : '<p class="empty" style="margin-top:12px">Nothing matches.</p>';
 }
-const closePicker = () => { $('picker').classList.remove('on'); pickCb = null; };
+function closePicker() {
+ $('picker').classList.remove('on');
+ syncDialogs();
+ pickCb = null;
+ if (pickerFocus && document.contains(pickerFocus)) pickerFocus.focus({ preventScroll: true });
+ pickerFocus = null;
+}
 
 /* ================= calendar import / export ================= */
 function parseIcs(text) {

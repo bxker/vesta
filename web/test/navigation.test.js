@@ -5,7 +5,7 @@ const load = require('./load');
 
 function app() {
  const a = load(['core.js', 'editor.js', 'views1.js', 'sheets.js', 'actions.js'],
-  ['viewToday', 'viewCalendar', 'act', 'today', 'addDays', 'renderShell'], 'function render() {}');
+  ['viewToday', 'viewTasks', 'viewLists', 'viewCalendar', 'act', 'today', 'addDays', 'renderShell'], 'function render() {}');
  a.setHome({ name: 'Our home', people: [{ id: 'ana', name: 'Ana', c: 1 }, { id: 'sam', name: 'Sam', c: 2 }] });
  a.setMe('ana');
  return a;
@@ -59,4 +59,67 @@ test('quick add clears the redrawn field and keeps the sheet and Today types sep
  a.doCapture(previous);
  assert.equal([...a.R.values()][0].type, 'page');
  assert.equal(a.els['cap-today'].value, '');
+});
+
+test('Tasks keeps due work visible and unusually long queues expandable', () => {
+ const a = app();
+ a.U.view = 'tasks';
+ for (let i = 0; i < 131; i++) {
+  const id = 't' + i;
+  a.R.set(id, { type: 'task', id, title: 'Task ' + i, due: a.addDays(a.today(), Math.max(0, i - 2)), who: [] });
+ }
+ const html = a.viewTasks();
+ assert.match(html, /131 open/);
+ assert.match(html, /group-Next 7 days"><summary>Next 7 days <small>7/);
+ assert.match(html, /group-Later"><summary>Later <small>121/);
+ assert.doesNotMatch(html, /group-Today|data-act="new-task"/);
+ assert.equal(html.match(/data-act="task-tick"/g).length, 131);
+ assert.match(html, /data-act="task-details"/);
+});
+
+test('task details carry over the title, date, time and repeat without consuming the draft', () => {
+ const a = app();
+ a.U.view = 'tasks';
+ a.els.newtask = { value: 'call home tomorrow at 3pm every week', dataset: { draft: 'newtask-' } };
+ a.els['sheet-in'] = { querySelector: () => null };
+ a.act('task-details', { dataset: {} });
+ const html = a.els['sheet-in'].innerHTML;
+ assert.ok(html.includes(`name="due" value="${a.addDays(a.today(), 1)}"`));
+ assert.match(html, /name="time" value="15:00"/);
+ assert.match(html, /name="title" value="Call home"/);
+ assert.match(html, /value="1 weeks" selected/);
+ assert.equal(a.els.newtask.value, 'call home tomorrow at 3pm every week');
+ assert.equal(a.R.size, 0);
+});
+
+test('the list selector exposes every list and the current selection', () => {
+ const a = app();
+ a.U.view = 'lists';
+ for (let i = 0; i < 14; i++) {
+  const id = 'l' + i;
+  a.R.set(id, { type: 'list', id, title: 'List ' + i, kind: 'check' });
+ }
+ a.U.listId = 'l8';
+ const html = a.viewLists();
+ assert.match(html, /data-act="choose-list"/);
+ assert.match(html, /data-draft="newitem-l8"/);
+ a.els['sheet-in'] = { querySelector: () => null };
+ a.act('choose-list', { dataset: {} });
+ const picker = a.els['sheet-in'].innerHTML;
+ assert.equal(picker.match(/data-act="open-list"/g).length, 14);
+ assert.match(picker, /data-id="l8" aria-pressed="true"/);
+ assert.match(picker, /data-act="new-list"/);
+});
+
+test('inline task feedback uses the same dates as the work groups', () => {
+ const a = load(['core.js', 'views1.js'], ['taskGroup', 'taskPreview', 'today', 'addDays']);
+ const t = a.today();
+ for (const [date, group] of [['', 'No date'], [t, 'Today'], [a.addDays(t, 7), 'Next 7 days'], [a.addDays(t, 8), 'Later']]) {
+  assert.equal(a.taskGroup(date), group);
+ }
+ const preview = a.els['newtask-preview'] = {};
+ a.taskPreview({ value: 'call home tomorrow at 3pm every week' });
+ assert.equal(preview.textContent, 'Tomorrow · 3:00pm · every week');
+ a.taskPreview({ value: 'call home' });
+ assert.equal(preview.textContent, '');
 });

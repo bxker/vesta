@@ -239,14 +239,17 @@ function householdLinks() {
 function viewMore() {
  const C = counts();
  const info = { house: 'Jobs and chores', money: 'Payments', meals: 'Dinners and recipes', projects: 'Projects and trips', goals: 'Goals and habits', pages: 'Notes and folders' };
- const tiles = NAV.slice(1).flatMap(([, links]) => links).map(([key, label, ic], i) =>
-  `<button type="button" class="tile p${[2, 3, 1, 0, 4, 2][i]}" data-act="nav" data-v="${key}"><span class="gi">${icon(ic)}</span><span class="gb">${label} ${cntHtml(C[key])}</span><span class="gs">${info[key]}</span></button>`).join('');
- return `<h1 id="screen-title" tabindex="-1">More</h1><div class="tiles" style="margin-top:16px">${tiles}</div>
- <button type="button" class="menu-row" data-act="household" aria-haspopup="dialog">${icon('home', 20)}<span>${esc(HOME.name || 'Our home')}<small>Settings, activity and weekly review</small></span>${icon('chevron', 16)}</button>`;
+ const colors = { house: 2, meals: 3, money: 1, projects: 0, goals: 4, pages: 2 };
+ const groups = NAV.slice(1).map(([label, links]) => `<h2>${label}</h2><div class="directory">${links.map(([key, name, ic]) =>
+  `<button type="button" class="menu-row p${colors[key]}" data-act="nav" data-v="${key}"><span class="summary-icon">${icon(ic, 21)}</span><span>${name}<small>${info[key]}</small></span>${cntHtml(C[key])}${icon('chevron', 17)}</button>`).join('')}</div>`);
+ return `<h1 id="screen-title" tabindex="-1">More</h1><div class="more-groups">${groups.map(g => `<section>${g}</section>`).join('')}
+ <section><h2>${esc(HOME.name || 'Our home')}</h2><div class="directory">${householdLinks()}</div></section></div>`;
 }
 
 /* ================= render ================= */
 let lastView = null, pendingRender = false;
+// Keep unsaved entries local to this tab and to the project or list they belong to.
+const entryDrafts = new Map();
 function render(force) {
  const ae = document.activeElement;
  const top = renderShell();
@@ -262,7 +265,18 @@ function render(force) {
  const note = stale && mode === 'shared' ? '<p class="empty" style="margin-top:10px">Can’t reach the shared space right now, so this may be out of date.</p>' : mode === 'shared' && loaded && !R.size && U.view !== 'today' ? '<p class="empty" style="margin-top:14px">Your home is empty. Add your first event, list or goal with the Add button.</p>' : '';
  const claimBox = needsClaim() ? `<section class="hero p4" style="margin-top:12px"><div class="for">${icon('people', 18)} One quick thing</div><div class="ttl" style="font-size:22px">Which one of you is this?</div><div class="sub">So everything you tick off and add is credited to you. You only do this once.${homeSaved ? '' : ' You can change the names in Family & settings.'}</div><div class="chips">${HOME.people.map(p => `<button type="button" class="chip" data-act="claim" data-id="${esc(p.id)}">${shape(p.id, 16)}&nbsp;I’m ${esc(p.name)}</button>`).join('')}</div></section>` : '';
  const expanded = new Set([...$('app').querySelectorAll('details[data-disclosure][open]')].map(el => el.dataset.disclosure));
+ const entry = $('app').querySelector('input[data-draft]');
+ if (entry) {
+  if (entry.value) entryDrafts.set(entry.dataset.draft, entry.value);
+  else entryDrafts.delete(entry.dataset.draft);
+ }
+ $('app').setAttribute?.('data-view', U.view);
  $('app').innerHTML = top + claimBox + note + V();
+ const nextEntry = $('app').querySelector('input[data-draft]');
+ if (nextEntry) {
+  nextEntry.value = entryDrafts.get(nextEntry.dataset.draft) || '';
+  if (nextEntry.id === 'newtask' && nextEntry.value) taskPreview(nextEntry);
+ }
  for (const el of $('app').querySelectorAll('details[data-disclosure]')) if (expanded.has(el.dataset.disclosure)) el.open = true;
  if (draft && draft.value && U.view === 'today') {
   const field = $('cap-today');
@@ -274,7 +288,7 @@ function render(force) {
   const key = ed.id.slice(3), [kind, ...rest] = key.split('-'), id = rest.join('-'), field = kind === 'page' ? 'body' : 'notes';
   RTE_SAVE.set(ed.id, md => { const r = R.get(id); if (!r || (r[field] || '') === md) return; patch(id, { [field]: md }, 'edited'); const s = $('saved-' + id); if (s) s.textContent = 'Saved'; });
  }
- if (aid && $(aid)) { const el = $(aid); if (val != null && el.value !== val && el.type === 'text') el.value = val; el.focus({ preventScroll: true }); if (sel) try { el.setSelectionRange(sel[0], sel[1]); } catch (e) {} window.scrollTo(0, sy); }
+ if (aid && $(aid) && (ae !== entry || entry.dataset.draft === nextEntry?.dataset.draft)) { const el = $(aid); if (val != null && el.value !== val && el.type === 'text') el.value = val; el.focus({ preventScroll: true }); if (sel) try { el.setSelectionRange(sel[0], sel[1]); } catch (e) {} window.scrollTo(0, sy); }
  else if (lastView !== U.view + U.detail) { const h = $('screen-title'); if (h && force) h.focus({ preventScroll: true }); window.scrollTo(0, 0); }
  else window.scrollTo(0, sy);
  lastView = U.view + U.detail;
