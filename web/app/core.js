@@ -553,14 +553,15 @@ const themeBtn = () => `<button type="button" class="thbtn" data-act="theme-cycl
 /* ================= a page from an older release ================= */
 // A Home Screen app can keep its page for days, or start from an old copy of it, while this
 // code loads fresh: a new release then runs inside the last one's page and styles. The release
-// is stamped into index.html when the image is built (Dockerfile). Coming to the front, the app
-// asks the server for its page; if it has a newer release, the app reloads the next time it
-// goes to the background, once it has saved, and only if nothing would be lost.
+// is stamped into index.html when the image is built (Dockerfile). The app asks the server for
+// its page; if it has a newer release, a small message offers to reload. Going to the
+// background still reloads once it has saved, and only if nothing would be lost.
 const pageBuild = () => { const m = document.querySelector?.('meta[name="vesta-build"]'); return m ? m.getAttribute('content') : null; };
 function serverBuild(html) { return (/<meta name="vesta-build" content="([^"]*)">/.exec(html) || [])[1] || ''; }
 // tried: releases this device already reloaded for, so two servers in turn can't bounce it.
 function reloadFor(page, server, tried) { return !!server && server !== page && !tried.includes(server); }
-function busy(s) { return !!(s.sheet || s.toast || s.typing || s.unsaved || s.writes > 0); }
+function held(s) { return !!(s.sheet || s.typing || s.unsaved || s.writes > 0); }
+function busy(s) { return held(s) || !!s.toast; }
 const TRIED = 'vesta.reloadedFor', stores = [() => sessionStorage, () => localStorage];
 const FIELDS = ['#app input:not([type])', ...['text', 'search', 'email', 'url', 'tel', 'number'].map(t => `#app input[type=${t}]`), '#app textarea'].join(',');
 // The reloaded page's address says which release it came for (?r=), for when storage can't.
@@ -587,20 +588,40 @@ function pageState() {
  };
 }
 let newBuild = '', buildAt = 0;
+function showUpdate() {
+ const el = $('update'); if (!el) return;
+ if (newBuild) el.classList.add('show'); else el.classList.remove('show');
+}
 function checkBuild() {
  if (typeof fetch !== 'function' || !document.querySelector || document.hidden || Date.now() - buildAt < 60e3) return;
  buildAt = Date.now();
- fetch('/', { cache: 'no-store' }).then(r => (r.ok ? r.text() : '')).then(html => {
+ return fetch('/', { cache: 'no-store' }).then(r => (r.ok ? r.text() : '')).then(html => {
   const now = serverBuild(html);
   newBuild = reloadFor(pageBuild(), now, triedBuilds()) ? now : '';
+  showUpdate();
  }).catch(() => {});
 }
-function reloadNow() {
- if (!newBuild || !document.hidden || busy(pageState())) return false;
+function takeBuild() {
  const v = newBuild, list = [...triedBuilds().filter(x => x !== v), v].slice(-5).join(' ');
  for (const st of stores) { try { st().setItem(TRIED, list); } catch (e) {} }
  const u = new URL(location.href); u.searchParams.set('r', v);
  location.replace(u.pathname + u.search + u.hash);
+}
+function reloadNow() {
+ if (!newBuild || !document.hidden || busy(pageState())) return false;
+ takeBuild();
+ return true;
+}
+function applyUpdate() {
+ if (!newBuild) return false;
+ if (typeof edFlush === 'function') document.querySelectorAll('.ed').forEach(edFlush);
+ const s = pageState();
+ if (held(s)) {
+  if (s.writes > 0) setTimeout(applyUpdate, 1500);
+  else toast('Finish what you’re doing, then tap Reload.');
+  return false;
+ }
+ takeBuild();
  return true;
 }
 function leaving() {
@@ -609,8 +630,10 @@ function leaving() {
  // A save just started waits a moment; if it's still going, the next time in the background.
  if (writing) setTimeout(reloadNow, 1500); else reloadNow();
 }
-document.addEventListener('visibilitychange', () => (document.hidden ? leaving() : checkBuild()));
+document.addEventListener('visibilitychange', () => (document.hidden ? leaving() : (showUpdate(), checkBuild())));
 setTimeout(checkBuild, 2000);
+setInterval(() => { if (!document.hidden) checkBuild(); }, 15e3);
+if ($('update-reload')) $('update-reload').onclick = applyUpdate;
 /* ================= toast ================= */
 let tT, undoFn = null;
 function toast(msg, undo) { $('toast-text').textContent = msg; undoFn = undo || null; $('toast-undo').style.display = undo ? '' : 'none'; $('toast').classList.add('show'); clearTimeout(tT); tT = setTimeout(() => $('toast').classList.remove('show'), 5000); }

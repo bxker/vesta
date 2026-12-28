@@ -13,7 +13,7 @@ module.exports = function load(files, names, before = '') {
     document: { documentElement: { setAttribute() {}, removeAttribute() {} }, getElementById: id => els[id] || el(), addEventListener: (t, f) => { (on[t] = on[t] || []).push(f); }, contains: () => false, body: { style: {} } },
     window: { addEventListener() {} },
     location: { hash: '' },
-    setTimeout: () => 0, clearTimeout() {}, CSS: { escape: s => s }, URL, URLSearchParams,
+    setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, CSS: { escape: s => s }, URL, URLSearchParams,
     console,
   });
   const code = before + '\n' + files.map(f => fs.readFileSync(path.join(__dirname, '../app', f), 'utf8')).join('\n');
