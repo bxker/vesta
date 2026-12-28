@@ -1,0 +1,289 @@
+{
+  "version": 1,
+  "ticket": {
+    "source": "github",
+    "ref": "gh:56",
+    "id": "56",
+    "title": "Make interrupted restores recoverable across records and photos",
+    "url": "https://github.com/bxker/vesta/issues/56",
+    "pr": null
+  },
+  "slug": "056-recoverable-restore",
+  "branch": "056-recoverable-restore",
+  "base": "main",
+  "worktree": "/workspace/scratch/deep/.brainrc-worktrees/vesta/056-recoverable-restore",
+  "size": "standard",
+  "mode": "fallback",
+  "delivery": "normal",
+  "stage": "deliver",
+  "gates": {
+    "spec": "approved",
+    "plan": "approved",
+    "deliver": "pending"
+  },
+  "domains": [
+    "brainrc-go-service"
+  ],
+  "targets": {},
+  "risk": {
+    "level": "medium",
+    "reasons": [
+      {
+        "level": "medium",
+        "class": "code",
+        "why": "code outside the other classes",
+        "paths": [
+          "cmd/vesta/main.go",
+          "internal/backup/backup.go",
+          "internal/backup/recovery.go",
+          "internal/backup/restore.go",
+          "internal/backup/stage.go",
+          "specs/055-backup-photo-retry/retro.md",
+          "specs/055-backup-photo-retry/state.json",
+          "specs/055-backup-photo-retry/verify-merged.md",
+          "specs/056-recoverable-restore/log.md",
+          "specs/056-recoverable-restore/measure-ticket.md",
+          "specs/056-recoverable-restore/plan.md",
+          "specs/056-recoverable-restore/pr-body.md",
+          "specs/056-recoverable-restore/spec.md",
+          "specs/056-recoverable-restore/state.json",
+          "specs/056-recoverable-restore/ticket-comment.md",
+          "specs/056-recoverable-restore/ticket.md",
+          "specs/056-recoverable-restore/verify.md",
+          "specs/living/backups.md"
+        ]
+      },
+      {
+        "level": "medium",
+        "class": "edits-tests",
+        "why": "changes, moves or takes out lines of existing tests",
+        "paths": [
+          "cmd/vesta/main_test.go"
+        ]
+      },
+      {
+        "level": "medium",
+        "class": "test-code",
+        "why": "adds or changes test code, which a person reads (low is test data)",
+        "paths": [
+          "cmd/vesta/main_test.go",
+          "internal/backup/interrupt_test.go",
+          "internal/backup/recovery_test.go",
+          "internal/backup/restore_test.go",
+          "internal/backup/stage_test.go"
+        ]
+      },
+      {
+        "level": "medium",
+        "class": "doc-code",
+        "why": "changes docs beyond plain prose: code, commands, config, links or HTML that people copy",
+        "paths": [
+          "README.md"
+        ]
+      },
+      {
+        "level": "medium",
+        "class": "large",
+        "why": "1765 changed lines in 24 files (low stops at 400 lines and 25 files)",
+        "paths": []
+      },
+      {
+        "level": "low",
+        "class": "docs",
+        "why": "documentation",
+        "paths": [
+          "README.md"
+        ]
+      },
+      {
+        "level": "low",
+        "class": "tests",
+        "why": "tests and evals",
+        "paths": [
+          "cmd/vesta/main_test.go",
+          "internal/backup/interrupt_test.go",
+          "internal/backup/recovery_test.go",
+          "internal/backup/restore_test.go",
+          "internal/backup/stage_test.go"
+        ]
+      }
+    ],
+    "files": 24,
+    "source": "diff"
+  },
+  "commands": {
+    "test": "make test",
+    "lint": "make lint",
+    "build": "go build ./...",
+    "validate": [
+      "go vet ./...",
+      "go mod tidy -diff",
+      "gofmt -l ."
+    ],
+    "plan": null,
+    "baseline_failures": []
+  },
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Capture the blocked-photo regression and unsafe archive cases with disposable fixtures",
+      "agent": "brainrc-test-writer",
+      "status": "done",
+      "attempts": 0,
+      "files": [
+        "internal/backup/restore_test.go"
+      ],
+      "criteria": [
+        "AC1",
+        "AC5"
+      ],
+      "review": "each",
+      "red": "assertion",
+      "commit": "8eb5c1fa8691976af393bf3bea113297c67e9052"
+    },
+    {
+      "id": "T2",
+      "title": "Stream and validate staged records and photos without changing live files",
+      "agent": "brainrc-implementer",
+      "status": "done",
+      "attempts": 0,
+      "files": [
+        "internal/backup/stage.go",
+        "internal/backup/stage_test.go",
+        "internal/backup/backup.go"
+      ],
+      "criteria": [
+        "AC1",
+        "AC5",
+        "AC6"
+      ],
+      "review": "each",
+      "after": [
+        "T1"
+      ],
+      "red": "assertion",
+      "commit": "2a22e77db8d9e2c9bf25614f8c784ffa15e0d8d0"
+    },
+    {
+      "id": "T3",
+      "title": "Publish a recoverable manifest and replay installs, removals and completion safely",
+      "agent": "brainrc-implementer",
+      "status": "done",
+      "attempts": 0,
+      "files": [
+        "internal/backup/recovery.go",
+        "internal/backup/recovery_test.go"
+      ],
+      "criteria": [
+        "AC2",
+        "AC3",
+        "AC4",
+        "AC5"
+      ],
+      "review": "each",
+      "after": [
+        "T2"
+      ],
+      "red": "assertion",
+      "commit": "fae8ac1b0b89f345202c99ee6209d235e2c34b08"
+    },
+    {
+      "id": "T4",
+      "title": "Wire Restore to staging and replay, preserve unique safety copies and handle startup with backups disabled",
+      "agent": "brainrc-implementer",
+      "status": "done",
+      "attempts": 0,
+      "files": [
+        "internal/backup/backup.go",
+        "internal/backup/restore.go",
+        "internal/backup/restore_test.go",
+        "cmd/vesta/main.go",
+        "cmd/vesta/main_test.go"
+      ],
+      "criteria": [
+        "AC1",
+        "AC2",
+        "AC3",
+        "AC4",
+        "AC5"
+      ],
+      "review": "each",
+      "after": [
+        "T3"
+      ],
+      "red": "assertion",
+      "commit": "2dddd44ce0a1c946283fd91118b05775975e713e"
+    },
+    {
+      "id": "T5",
+      "title": "Exercise repeated interruptions, restart matrix, compatibility and memory with integrated fixtures",
+      "agent": "brainrc-implementer",
+      "status": "done",
+      "attempts": 0,
+      "files": [
+        "internal/backup/interrupt_test.go",
+        "internal/backup/restore_test.go",
+        "internal/backup/recovery.go",
+        "internal/backup/restore.go"
+      ],
+      "criteria": [
+        "AC1",
+        "AC2",
+        "AC3",
+        "AC4",
+        "AC5",
+        "AC6"
+      ],
+      "review": "each",
+      "after": [
+        "T4"
+      ],
+      "red": "assertion",
+      "commit": "eaecb321db3730e06d27eb725ba683587bc1006d"
+    }
+  ],
+  "blocked": null,
+  "budget": {
+    "minutes": 240,
+    "source": "default"
+  },
+  "metrics": {
+    "started_at": "2026-12-26T20:25:21Z",
+    "stage_started_at": {
+      "intake": "2026-12-26T20:25:21Z",
+      "spec": "2026-12-26T20:25:22Z",
+      "plan": "2026-12-26T21:49:53Z",
+      "implement": "2026-12-26T22:44:19Z",
+      "verify": "2026-12-26T22:49:23Z",
+      "document": "2026-12-26T22:51:30Z",
+      "deliver": "2026-12-26T22:52:53Z"
+    },
+    "gates": {
+      "spec": {
+        "presented_at": "2026-12-26T20:25:50Z",
+        "approved_at": "2026-12-26T21:49:53Z"
+      },
+      "plan": {
+        "presented_at": "2026-12-26T21:50:40Z",
+        "approved_at": "2026-12-26T22:44:19Z"
+      },
+      "deliver": {
+        "presented_at": "2026-12-26T22:52:58Z"
+      }
+    },
+    "gate_rework": {
+      "spec": 0,
+      "plan": 0,
+      "deliver": 0
+    },
+    "reviews": {
+      "total": 5,
+      "first_pass": 5
+    },
+    "retries": 0,
+    "interventions": 0
+  },
+  "living": [
+    "backups"
+  ]
+}
