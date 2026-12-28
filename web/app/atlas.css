@@ -2,12 +2,12 @@
 .atlas-filters{margin:18px 0 12px;gap:6px}
 .atlas-filters select{flex:1;width:0;min-height:40px;appearance:none;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath stroke='%2379818a' stroke-width='2' fill='none' d='M4 6l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 8px center/15px;border:1px solid var(--line);padding:7px 24px 7px 10px;border-radius:12px;font-size:14px;font-weight:550;text-overflow:ellipsis}
 .atlas-filters select:has(option:checked:not([value=""])){color:var(--brand);border-color:var(--brand)}
-.atlas-card{overflow:hidden;border-radius:22px;border:1px solid var(--line);background:var(--paper);margin-bottom:14px;box-shadow:0 3px 10px #14284a08}
+.atlas-card{overflow:hidden;border-radius:22px;border:1px solid var(--border);background:var(--card);margin-bottom:14px;box-shadow:var(--shadow)}
 .atlas-counts{padding:16px 0;text-align:center;font-size:12px;font-weight:500;color:var(--ink2);gap:0}
 .atlas-counts span{flex:1;line-height:1.3}
 .atlas-counts span+span{border-left:1px solid var(--line)}
 .atlas-counts strong{display:block;font-size:23px;letter-spacing:-.04em;color:var(--ink);font-variant-numeric:tabular-nums}
-.travel-map{position:relative;isolation:isolate;height:clamp(280px,40svh,410px);background:#b6dce8;color:#244857;z-index:0;font-family:var(--font)}
+.travel-map{position:relative;isolation:isolate;height:clamp(280px,40svh,410px);background:linear-gradient(180deg, #E8F4FD 0%, #F1F8FE 100%);color:#244857;z-index:0;font-family:var(--font)}
 .travel-map .leaflet-control-zoom,.travel-map .atlas-control{border:none;background:white;color:#143b50;box-shadow:0 1px 6px #24485738;border-radius:13px;overflow:hidden}
 .travel-map .leaflet-control-zoom a,.travel-map .atlas-control{display:grid;place-items:center;width:40px;height:40px;border:0;color:inherit}
 .travel-map .leaflet-control-zoom-in{border-bottom:1px solid #e2e7ea!important}
@@ -20,7 +20,7 @@
 .place-name:before{display:none}
 .travel-map .leaflet-popup-content{max-height:160px;overflow:auto;color:#222}
 #atlas h2{font-size:18px;margin:19px 0 9px}
-.atlas-row{padding:0 14px;background:var(--paper);border-radius:16px;margin-bottom:8px}
+.atlas-row{padding:0 14px;background:var(--card);border:1px solid var(--border);border-radius:16px;margin-bottom:8px;box-shadow:var(--shadow)}
 .atlas-row>button:first-child{flex:1;display:flex;gap:14px;align-items:center;text-align:left;padding:14px 0;overflow-wrap:anywhere;border:0;background:none}
 .atlas-row .trip-date{flex:0 0 48px;padding:6px 0;border-radius:12px;background:var(--brandbg);color:var(--brand);line-height:1.2;text-align:center;text-transform:uppercase;font-size:11px;font-weight:700}
 .trip-date b{display:block;font-size:21px}

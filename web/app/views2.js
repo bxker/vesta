@@ -242,8 +242,8 @@ function viewMore() {
  const C = counts();
  const info = { house: 'Jobs and chores', money: 'Payments', meals: 'Dinners and recipes', projects: 'Projects and trips', goals: 'Goals and habits', pages: 'Notes and folders' };
  const colors = { house: 2, meals: 3, money: 1, projects: 0, goals: 4, pages: 2 };
- const groups = NAV.slice(1).map(([label, links]) => `<h2>${label}</h2><div class="directory">${links.map(([key, name, ic]) =>
-  `<button type="button" class="menu-row p${colors[key]}" data-act="nav" data-v="${key}"><span class="summary-icon">${icon(ic, 21)}</span><span>${name}<small>${info[key]}</small></span>${cntHtml(C[key])}${icon('chevron', 17)}</button>`).join('')}</div>`);
+ const groups = [['Work', [['tasks', 'Tasks', 'task']]], ...NAV.slice(1)].map(([label, links]) => `<h2>${label}</h2><div class="directory">${links.map(([key, name, ic]) =>
+  `<button type="button" class="menu-row p${colors[key] || 4}" data-act="nav" data-v="${key}"><span class="summary-icon">${icon(ic, 21)}</span><span>${name}<small>${info[key] || 'Due work and check-ins'}</small></span>${cntHtml(C[key])}${icon('chevron', 17)}</button>`).join('')}</div>`);
  return `<h1 id="screen-title" tabindex="-1">More</h1><div class="more-groups">${groups.map(g => `<section>${g}</section>`).join('')}
  <section><h2>${esc(HOME.name || 'Our home')}</h2><div class="directory">${householdLinks()}</div></section></div>`;
 }

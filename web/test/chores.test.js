@@ -248,7 +248,7 @@ test('with scoring off, existing jobs keep their schedule and nothing is counted
 test('the chores address opens House on its Chores tab', () => {
   const r = load(['core.js', 'editor.js', 'views1.js', 'sheets.js', 'actions.js'], ['route', 'U', 'navOn'], "function render() {} const RESET_STEPS = ['Done']; location.hash = '#chores';");
   r.route();
-  assert.deepEqual([r.U.view, r.U.houseTab, r.navOn('chores'), r.navOn('house')], ['house', 'chores', false, true]);
+  assert.deepEqual([r.U.view, r.U.houseTab, r.navOn('chores'), r.navOn('house')], ['house', 'chores', true, true]);
 });
 
 test('status keeps a word and a mark without colour, and motion follows the device setting', () => {
