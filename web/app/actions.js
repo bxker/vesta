@@ -6,7 +6,6 @@ function route() {
  if (['house', 'chores', 'house-time'].includes(v)) {
   U.houseTab = { house: 'jobs', chores: 'chores', 'house-time': 'time' }[v]; v = 'house';
  }
- if (v === 'atlas') { U.planFilter = 'atlas'; v = 'projects'; }
  if (id && (v === 'trips' && U.planFilter === 'projects' || v === 'projects' && U.planFilter === 'trips')) U.planFilter = 'all';
  U.planPanel = 'work';
  U.view = VIEWS.includes(v) ? v : 'today'; U.detail = ['projects', 'trips', 'pages'].includes(U.view) && id ? id : null;
@@ -109,7 +108,6 @@ function act(a, el) {
   case 'nav':
    closeSheet();
    if (el.dataset.v === 'projects' && !U.detail) U.planFilter = 'all';
-   if (el.dataset.v === 'atlas') { U.planFilter = 'atlas'; go('atlas'); break; }
    if (el.dataset.v === 'reset' && U.resetStep === RESET_STEPS.length - 1) U.resetStep = 0; go(el.dataset.v); break;
   case 'scope': {
    const option = (pid, name) => `<button type="button" class="menu-row" data-act="who" data-id="${esc(pid)}" aria-pressed="${U.who === pid}">${pid === 'all' ? icon('people',22) : avatar(pid)}${esc(name)}${U.who === pid ? icon('check',19) : ''}</button>`;
@@ -117,7 +115,6 @@ function act(a, el) {
    break;
   }
   case 'who': closeSheet(); U.who = id; saveUi(); render(); break;
-  case 'today-list': U.todayList = id; render(); break;
   case 'close': closeSheet(); break;
   case 'open-rec': openRec(id); break;
   case 'household': openSheet(shead(esc(HOME.name || 'Our home')) + `<p class="sync-line">${syncLabel()}</p>

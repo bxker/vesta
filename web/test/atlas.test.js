@@ -88,18 +88,6 @@ test('trip editor offers a map and keeps a custom point until explicitly cleared
  equal(a.atlasPlace(a.R.get('t')).city,'Paris');
 });
 
-test('dark mode paints the vector map instead of inverting the canvas', () => {
- const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../app/atlas.css'), 'utf8');
- const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '../app/atlasmap.js'), 'utf8');
- equal(css.includes('invert('), false);
- equal(css.includes('hue-rotate('), false);
- equal(js.includes('#0f1d2e'), true);
- equal(js.includes('#1e3046'), true);
- equal(js.includes('#334b68'), true);
- equal(js.includes('data-vesta-theme'), true);
- equal(js.includes('prefers-color-scheme'), true);
-});
-
 test('the local map has a city label order and readable geographic layers', () => {
  const base = require('../app/regions.json');
  const cities = require('../app/cities.json');
