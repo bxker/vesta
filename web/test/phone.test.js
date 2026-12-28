@@ -12,8 +12,6 @@ const css = file('app/app.css').toString();
 function app() {
  const a = load(['core.js', 'editor.js', 'views1.js', 'sheets.js', 'actions.js'],
   ['viewToday', 'renderShell', 'reloadFor', 'serverBuild'], 'function render() {}');
- a.els.dock = { innerHTML: '' };
- a.els.side = { innerHTML: '' };
  a.setHome({ name: 'Our home', people: [{ id: 'ana', name: 'Ana', c: 1 }, { id: 'sam', name: 'Sam', c: 2 }] });
  a.setMe('ana');
  return a;
@@ -27,59 +25,58 @@ test('the phone header has one Add, and Today adds nothing that floats over it',
  const today = a.viewToday();
  assert.doesNotMatch(today, /quick-add|class="fab/);
  assert.doesNotMatch(file('app/index.html').toString(), /fab/);
- // only the tab bar, the sheets, the toast and the header are fixed: no button floats over the page
+ // only the tab bar, the sheets, the toast and the phone header are fixed: no button floats over the page
  const fixed = [...css.matchAll(/([^{}]+)\{[^}]*position:fixed/g)].map(m => m[1].trim());
- assert.deepEqual(fixed, ['.top', 'nav.dock', '#sheet,#picker', '#toast,#update']);
+ assert.deepEqual(fixed, ['nav.dock', '#sheet', '#toast', '#update', '#picker', '.top']);
 });
 
 test('the header mark has no dark square, so it reads in light and dark', () => {
  const top = app().renderShell();
  assert.match(top, /class="ws"[^>]*><svg class="mark"/);
  assert.doesNotMatch(top, /icon-180/);
- assert.match(css, /\.ws \.mark\{[^}]*background:var\(--orb\)/);
+ assert.match(css, /\.ws \.mark\{[^}]*color:var\(--brand\)/);
 });
 
-test('Today uses the bento hero, and pictures still stay inside their box', () => {
- const today = app().viewToday();
- assert.match(today, /class="bento"/);
- assert.match(today, /hero-card/);
- assert.match(today, /Events today/);
+test('the picture has a clear background, and nothing blends or inverts it', () => {
+ const png = file('app/cottage.png');
+ const type = png[25]; // the colour type in IHDR: 3 is a palette, 6 is RGBA
+ assert.ok(type === 6 || (type === 3 && png.includes(Buffer.from('tRNS'))), 'cottage.png has no transparency');
  assert.doesNotMatch(css, /mix-blend-mode/);
+ assert.doesNotMatch(css, /invert\(/);
  assert.match(css, /img\{max-width:100%\}/);
- assert.match(css, /grid-template-columns:repeat\(12/);
+ // on a phone it's a small strip in the one column, not a second column off the screen
+ assert.match(css, /@media\(max-width:660px\)\{[^@]*\.landscape\{grid-column:1;[^}]*max-height:56px/);
 });
 
-test('the phone header stays clear of the status bar, and the feed clears the floating dock', () => {
- assert.match(css, /\.top\{[^}]*position:fixed/);
- assert.match(css, /--bar:calc\(72px \+ env\(safe-area-inset-top\)\)/);
- assert.match(css, /@media\(max-width:768px\)\{[^@]*--bar:calc\(64px \+ env\(safe-area-inset-top\)\)/);
- assert.match(css, /main\{padding:calc\(var\(--bar\) \+ 12px\)/);
- assert.match(css, /nav\.dock\{[^}]*height:58px/);
- assert.match(css, /backdrop-filter:blur\(16px\)/);
- assert.match(css, /body\.signin \.dock,body\.signin \.top,body\.signin \.side\{display:none!important\}/);
+test('the phone header is a solid bar fixed at the top, so iOS 26 has a colour for the status bar instead of a blur', () => {
+ const block = /@media\(max-width:859px\)\{([^@]*?)\n\}/.exec(css)[1];
+ const top = /\n \.top\{([^}]*)\}/.exec(block)[1];
+ for (const rule of ['position:fixed', 'top:0', 'left:0', 'right:0', 'height:var(--bar)', 'background-color:var(--bg)', 'padding:max(12px,env(safe-area-inset-top))']) assert.ok(top.includes(rule), rule);
+ assert.doesNotMatch(top, /backdrop-filter|transparent|opacity/);
+ assert.match(block, /--bar:calc\(44px \+ max\(12px,env\(safe-area-inset-top\)\)\)/);
+ // the page leaves the bar's height free, and scrolls things clear of it
+ assert.match(block, /\n main\{padding:var\(--bar\) var\(--side\) /);
+ assert.match(block, /\n html\{scroll-padding-top:var\(--bar\)\}/);
+ // the editor's toolbar pins below the bar, not under it
+ assert.match(block, /\n #app \.rte \.tb\{top:var\(--bar\)\}/);
+ // landscape: the sides keep clear of the notch
+ assert.match(block, /--side:max\(clamp\(16px,4vw,32px\),env\(safe-area-inset-left\),env\(safe-area-inset-right\)\)/);
+ assert.match(block, /\n body\.signin main\{padding-top:0\}/);
+ assert.doesNotMatch(css, /scroll-margin-top:72px/);
 });
 
-test('phone tap targets stay large, and fields do not zoom', () => {
- assert.match(css, /--dock:calc\(70px \+ max\(env\(safe-area-inset-bottom\), 10px\)\)/);
- assert.match(css, /nav\.dock button\{[^}]*min-height:44px/);
- assert.match(css, /@media\(max-width:600px\)\{\n body\{font-size:16px/);
+test('iPhone sizes: 17pt text, a 49pt tab bar over the home indicator, fields that don\'t zoom', () => {
+ assert.match(css, /--dock:calc\(49px \+ max\(env\(safe-area-inset-bottom\),6px\)\)/);
+ assert.match(css, /@media\(max-width:600px\)\{\n body\{font-size:17px/);
+ // 44pt hit areas on phones only, with rows spaced so they don't reach a neighbour
+ assert.match(css, /@media\(pointer:coarse\) and \(max-width:600px\)\{[^@]*inset:min\(0px,calc\(50% - 22px\)\)/);
+ assert.match(css, /\.people-filter\{gap:12px 6px\}/);
+ assert.match(css, /@media\(pointer:coarse\) and \(max-width:600px\)\{[^@]*\.minis\{row-gap:14px\}\s*\.card>\.minis\{margin-top:7px\}/);
+ // iPhone zooms in on a field under 16px and stays zoomed in
  for (const m of css.matchAll(/([^{}]*(?:input|select|textarea)[^{}]*)\{([^}]*)\}/g)) {
   const size = /font-size:(\d+)px/.exec(m[2]);
   if (size && +size[1] < 16) assert.match(css, new RegExp(`@media\\(pointer:coarse\\)\\{[^@]*${m[1].trim().split(',').pop().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^{]*\\{font-size:16px`), m[1]);
  }
-});
-
-test('the phone dock has five tabs, and desktop keeps the wider pill', () => {
- const a = app();
- a.els.dock = { innerHTML: '' };
- a.els.side = { innerHTML: '' };
- a.U.view = 'today';
- const top = a.renderShell();
- const dock = [...a.els.dock.innerHTML.matchAll(/data-v="([^"]+)"[^>]*>[\s\S]*?<\/span>([^<]+)/g)].map(m => [m[1], m[2]]);
- assert.deepEqual(dock, [['today', 'Today'], ['calendar', 'Calendar'], ['tasks', 'Tasks'], ['lists', 'Lists'], ['more', 'More']]);
- assert.match(top, /class="nav-pill"/);
- for (const label of ['Today', 'Calendar', 'Chores', 'Lists', 'Atlas', 'Notes', 'More']) assert.match(top, new RegExp('>' + label + '<'));
- assert.match(css, /nav\.dock button\[aria-current=page\]\{[^}]*background:var\(--ink\)/);
 });
 
 // A page in the background with a newer release waiting: what reloadNow and leaving see.

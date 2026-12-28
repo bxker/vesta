@@ -48,7 +48,6 @@ const I = {
  project: 'M3 21h18 M5 21V9l7-5 7 5v12 M9 21v-6h6v6', bill: 'M4 6h16v12H4z M4 10h16 M8 15h3',
  activity: 'M3 12h4l3-8 4 16 3-8h4', link: 'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1 M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1',
  reset: 'M4 12a8 8 0 1 0 2.5-5.8 M4 4v4h4', search: 'M11 4a7 7 0 1 1 0 14a7 7 0 1 1 0-14z M20 20l-4-4',
- lock: 'M7 11V8a5 5 0 0 1 10 0v3 M6 11h12v10H6z',
  pack: 'M6 7h12l1 13H5z M9 7V5h6v2 M9 11h6', recipe: 'M6 3h12v18H6z M9 7h6 M9 11h6 M9 15h3',
  milk: 'M8 8l2-4h4l2 4v12H8z M8 8h8 M11 12h2', egg: 'M12 3c-3.5 0-6 6-6 10a6 6 0 0 0 12 0c0-4-2.5-10-6-10z',
  bread: 'M4 11c0-4 16-4 16 0c0 1.2-.8 2-2 2v7H6v-7c-1.2 0-2-.8-2-2z', cup: 'M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z M16 10h2a2 2 0 0 1 0 4h-2',
