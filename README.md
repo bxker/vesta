@@ -44,6 +44,14 @@ All data is in `/data`. Back that folder up, and never commit any of it:
 Phone notifications need https. On iPhone, add the app to the Home Screen and turn them on
 from there, in Family & settings.
 
+## Swipe shortcuts
+
+Swipe left on a task, event, list item, chore, bill, meal, goal, project or trip
+to reveal **Edit** and **Delete**. Swipe back or tap the row to dismiss.
+A swipe alone never deletes anything. Use **Undo** to restore a deleted record.
+You can also tap to open a record as usual, or focus a row button and press
+Shift+F10 for the shortcuts and Escape to dismiss them.
+
 ## Travel atlas
 
 **Projects → Map** shows trips the day after you get back. For a day trip, the departure

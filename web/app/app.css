@@ -677,7 +677,8 @@ body.signin main{padding-bottom:32px}
 .filters select{max-width:min(100%,19rem)}
 .checklist .cards{margin-top:10px}
 .checklist summary{overflow-wrap:anywhere;padding:8px 14px}
-.project-list,.project-row{margin-top:16px}
+.project-list,.project-entry{margin-top:16px}
+.project-entry{border-radius:14px}
 .project-row{display:grid;grid-template-columns:auto 1fr auto auto;gap:14px;align-items:center;background:var(--paper);border-radius:14px;border:1px solid var(--line);padding:18px;text-align:left;width:100%}
 .project-state{display:flex;align-items:flex-end;flex-direction:column;gap:6px;color:var(--ink2)}
 .project-row .badge{background:var(--pbg);color:var(--pon);font-weight:550}
@@ -974,4 +975,19 @@ button:disabled{cursor:default}
  .top .scope{gap:3px;font-size:13px}
  .top .scope>svg:first-child{display:none}
  .top .ws{font-size:21px;gap:3px}
+}
+
+/* Swipe shortcuts keep the record name visible while covering trailing controls. */
+#app :is(li.card,li.habit,li.item,li.goal,.project-entry,.atlas-row):has(>button[data-act="open-rec"]){touch-action:pan-y pinch-zoom}
+.swipe-open{position:relative;overflow:hidden;isolation:isolate;user-select:none;-webkit-user-select:none}
+.swipe-open:is(.card:not(.appointment),.habit,.goal,.item:not(.plain))>:not(.swipe-tools){translate:calc(var(--reveal,144px) / -3.6) 0}
+.swipe-tools:before{content:"";position:absolute;inset:0 100% 0 auto;width:25px;background:linear-gradient(90deg,transparent,var(--paper) 85%);pointer-events:none}
+.goal>.swipe-tools:before{background:linear-gradient(90deg,transparent,var(--surf) 85%)}
+.swipe-tools{position:absolute;inset:0 0 0 auto;z-index:1;display:flex;translate:calc(100% - var(--reveal,100%)) 0}
+.swipe-tools>button{border:0;background:var(--brand);color:var(--onbrand);width:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px;font-size:13px;font-weight:600}
+.swipe-tools>button[data-swipe=delete]{background:var(--late);color:light-dark(white,#220606)}
+.swipe-tools>button>svg{color:inherit}
+.swipe-tools>button:focus-visible{outline:2px solid currentColor;outline-offset:-5px}
+@media(prefers-reduced-motion:no-preference){
+ .swipe-open:not(.swipe-drag)>*{transition:translate .16s ease-out}
 }
