@@ -422,7 +422,12 @@ td.t{font-weight:600}
 @media(min-width:860px){#toast{bottom:28px}}
 #toast.show{display:flex;pointer-events:none}
 #toast button{pointer-events:auto}
-#toast button{background:var(--bg);color:var(--ink);border:0;border-radius:18px;min-height:36px;padding:0 14px;font-weight:600;flex:none}
+#toast button,#update button{background:var(--bg);color:var(--ink);border:0;border-radius:18px;min-height:36px;padding:0 14px;font-weight:600;flex:none}
+#update{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--dock) + 12px);z-index:28;width:min(calc(100% - 32px),26rem);background:var(--ink);color:var(--bg);display:none;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 12px 18px;font-size:15px;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.22)}
+@media(min-width:860px){#update{bottom:28px}}
+#update.show{display:flex}
+#toast.show+#update.show{bottom:calc(var(--dock) + 72px)}
+@media(min-width:860px){#toast.show+#update.show{bottom:88px}}
 
 /* ---------- v2 additions ---------- */
 @media(min-width:1100px){.board{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}}

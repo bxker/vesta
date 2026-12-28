@@ -1,6 +1,6 @@
 'use strict';
 // The phone layout: one Add, a light header mark, a picture with no box, iPhone sizes, and a page
-// from an older release reloading itself.
+// from an older release offering a reload, and reloading itself in the background.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
@@ -27,7 +27,7 @@ test('the phone header has one Add, and Today adds nothing that floats over it',
  assert.doesNotMatch(file('app/index.html').toString(), /fab/);
  // only the tab bar, the sheets, the toast and the phone header are fixed: no button floats over the page
  const fixed = [...css.matchAll(/([^{}]+)\{[^}]*position:fixed/g)].map(m => m[1].trim());
- assert.deepEqual(fixed, ['nav.dock', '#sheet', '#toast', '#picker', '.top']);
+ assert.deepEqual(fixed, ['nav.dock', '#sheet', '#toast', '#update', '#picker', '.top']);
 });
 
 test('the header mark has no dark square, so it reads in light and dark', () => {
@@ -179,6 +179,96 @@ test('when storage fails, the address remembers the release, so the page can\'t 
  assert.equal(again.triedBuilds().join(' '), '2.8.0');
  assert.equal(again.__get('addressNow'), '/#today'); // ?r= is read, then taken out of the address
  assert.equal(again.reloadFor('2.7.0', '2.8.0', again.triedBuilds()), false);
+});
+
+function openApp({ page = '2.7.0', server = '2.8.0', state = {}, writes = 0 } = {}) {
+ const start = `function render() {}
+globalThis.location = { href: 'https://vesta.example/#today', search: '', hash: '#today' };
+globalThis.history = { state: null, replaceState() {} };`;
+ const a = load(['core.js', 'editor.js', 'views1.js', 'sheets.js', 'actions.js'],
+  ['reloadFor', 'busy', 'serverBuild', 'reloadNow', 'leaving', 'pageState', 'checkBuild', 'applyUpdate',
+   '__set: (k, v) => { globalThis[k] = v; }', '__get: k => globalThis[k]', 'setWriting: n => { writing = n; }'],
+  start);
+ const went = [], shown = { on: false }, timers = [];
+ const update = { classList: { add: c => { if (c === 'show') shown.on = true; }, remove: c => { if (c === 'show') shown.on = false; }, contains: c => c === 'show' && shown.on } };
+ const toastEl = { classList: { add() {}, remove() {}, contains: () => false }, style: {} };
+ a.els.update = update;
+ a.els['update-reload'] = { onclick: null };
+ a.els.toast = toastEl;
+ a.els['toast-text'] = { textContent: '' };
+ a.els['toast-undo'] = { style: {} };
+ const kept = new Map();
+ a.__set('sessionStorage', { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) });
+ a.__set('localStorage', { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) });
+ a.__set('location', { href: 'https://vesta.example/#today', search: '', hash: '#today', replace: u => went.push(u) });
+ a.__set('setTimeout', f => { timers.push(f); return 0; });
+ a.__set('fetch', async () => ({ ok: true, text: async () => `<meta name="vesta-build" content="${server}">` }));
+ const ed = { id: 'notes', _t: state.editing ? 1 : null };
+ a.__set('document', {
+  hidden: false, activeElement: state.typing ? { tagName: 'INPUT' } : { tagName: 'BODY' },
+  getElementById: id => a.els[id] || { style: {}, classList: { add() {}, remove() {}, contains: () => false } },
+  querySelector: sel => {
+   if (sel === 'meta[name="vesta-build"]') return { getAttribute: () => page };
+   if ((state.sheet && sel.includes('#sheet.on')) || (state.toast && sel === '#toast.show')) return {};
+   return null;
+  },
+  querySelectorAll: sel => sel === '.ed' ? [ed] : (sel.includes('#app input') || sel.includes('#app textarea')) ? (state.fields || []) : [],
+  addEventListener() {},
+ });
+ a.setWriting(writes);
+ return Object.assign(a, { went, timers, shown, kept });
+}
+
+test('a newer release shows a small message offering to reload', async () => {
+ const a = openApp();
+ await a.checkBuild();
+ assert.equal(a.shown.on, true);
+ assert.match(file('app/index.html').toString(), /id="update"[^>]*>[\s\S]*A new version is ready\.[\s\S]*id="update-reload"/);
+ assert.match(css, /#update\.show\{display:flex\}/);
+});
+
+test('the same release shows no reload message', async () => {
+ const a = openApp({ server: '2.7.0' });
+ await a.checkBuild();
+ assert.equal(a.shown.on, false);
+});
+
+test('Reload on the message loads the new version', async () => {
+ const a = openApp();
+ await a.checkBuild();
+ assert.equal(a.applyUpdate(), true);
+ assert.deepEqual(a.went, ['/?r=2.8.0#today']);
+ assert.equal(a.kept.get('vesta.reloadedFor'), '2.8.0');
+});
+
+test('the reload message stays, and nothing reloads, while someone is typing', async () => {
+ const a = openApp({ state: { typing: true } });
+ await a.checkBuild();
+ assert.equal(a.shown.on, true);
+ assert.equal(a.applyUpdate(), false);
+ a.leaving();
+ a.timers.forEach(f => f());
+ assert.deepEqual(a.went, []);
+ assert.equal(a.els['toast-text'].textContent, 'Finish what you’re doing, then tap Reload.');
+});
+
+test('the reload message stays, and nothing reloads, while a note or field is being edited', async () => {
+ const a = openApp({ state: { fields: [{ value: 'Garden plans 2027', defaultValue: 'Garden plans' }] } });
+ await a.checkBuild();
+ assert.equal(a.shown.on, true);
+ assert.equal(a.applyUpdate(), false);
+ const doc = a.__get('document');
+ doc.hidden = true;
+ a.leaving();
+ assert.deepEqual(a.went, []);
+});
+
+test('a page in front with a newer release waits for Reload, and does not reload by itself', async () => {
+ const a = openApp();
+ await a.checkBuild();
+ assert.equal(a.reloadNow(), false);
+ assert.deepEqual(a.went, []);
+ assert.equal(a.shown.on, true);
 });
 
 test('the image build stamps the release into the page and its stylesheet', () => {
