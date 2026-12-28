@@ -157,10 +157,10 @@ ul.cards{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-
 .done{opacity:.68}.done .ttl{text-decoration:line-through}
 .kind{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;flex:none;color:var(--pc)}
 .kind svg{width:21px;height:21px}
-.appointment{padding:11px 18px;gap:15px}
+.appointment{--lead:68px;padding:11px 18px;gap:15px}
 .appointment .body{position:relative;padding-left:16px}
 .appointment .body:before{content:"";position:absolute;top:4px;bottom:4px;left:0;width:3px;border-radius:3px;background:var(--pc)}
-.time{width:68px;flex:none;text-align:right;font-variant-numeric:tabular-nums;font-size:14px;font-weight:600;line-height:1.4}
+.time{width:var(--lead,68px);flex:none;text-align:right;font-variant-numeric:tabular-nums;font-size:14px;font-weight:600;line-height:1.4}
 .time small{display:block;font-size:13px;font-weight:400;color:var(--ink2)}
 .assignee{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px;font-size:13px;color:var(--ink2);max-width:25%}
 .assignee>span{text-align:right}
@@ -174,9 +174,9 @@ ul.cards{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-
 @container(max-width:500px){
  .card>.minis{order:3;flex-basis:calc(100% - 46px);margin:-4px 0 0 46px}
  .card,.habit{padding:9px 12px 9px 4px;gap:6px}
- .appointment{padding:12px 10px;gap:10px}
+ .appointment{--lead:59px;padding:12px 10px;gap:10px}
  .appointment .body{padding-left:12px}
- .time{width:59px;font-size:13px}
+ .time{font-size:13px}
  .time small,.assignee{font-size:12px}
  .assignee{max-width:22%}
 }
@@ -642,9 +642,9 @@ body.signin main{padding-bottom:32px}
 
 ::placeholder{color:var(--ink2);opacity:1}
 .section-add:focus-visible,.sl:focus-visible{outline-offset:-2px}
-.agenda .appointment .kind{width:68px;height:auto;justify-items:end;color:var(--pon)}
+/* a trip's or a dinner's icon stands in the time column, so its bar and title line up with the events' */
+.appointment>.kind{width:var(--lead);height:auto;justify-items:end;color:var(--pon)}
 .appointment .kind svg{width:19px;height:19px}
-@container(max-width:500px){.agenda .appointment .kind{width:59px}}
 @media(max-width:480px){
  .btn.create{padding-inline:10px}
  .capture{padding-left:10px;gap:5px}
@@ -745,7 +745,8 @@ nav.dock .bub{top:-2px;right:-11px}
  .date{font-size:15px}
  .ttl,.item .ttl{font-size:17px;font-weight:500}
  .sub{font-size:14px}
- .time{width:64px;font-size:15px}
+ .appointment{--lead:64px}
+ .time{font-size:15px}
  .time small{font-size:13px}
  .summary{font-size:17px}
  .summary-copy small{font-size:13px}
@@ -929,7 +930,8 @@ button:disabled{cursor:default}
  .card .tick:before,.item .ctick:before,.habit .tick:before{width:22px;height:22px;border-color:var(--control)}
  .cards .appointment{gap:10px;padding:10px 14px 10px 9px}
  .cards .appointment .body{padding-left:13px}
- .cards .time{width:61px;font-size:14px}
+ .cards .appointment{--lead:61px}
+ .cards .time{font-size:14px}
  .cards .time small{font-size:12px}
  .cards .appointment .up-next{font-size:10px}
  .item{border:0;gap:5px;padding:4px 12px 4px 2px;min-height:57px}
