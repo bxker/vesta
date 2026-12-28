@@ -11,7 +11,7 @@ const css = file('app/app.css').toString();
 
 function app() {
  const a = load(['core.js', 'editor.js', 'views1.js', 'sheets.js', 'actions.js'],
-  ['viewToday', 'renderShell', 'reloadFor', 'serverBuild'], 'function render() {}');
+  ['viewToday', 'renderShell', 'reloadFor', 'serverBuild', 'card', 'today'], 'function render() {}');
  a.setHome({ name: 'Our home', people: [{ id: 'ana', name: 'Ana', c: 1 }, { id: 'sam', name: 'Sam', c: 2 }] });
  a.setMe('ana');
  return a;
@@ -77,6 +77,23 @@ test('iPhone sizes: 17pt text, a 49pt tab bar over the home indicator, fields th
   const size = /font-size:(\d+)px/.exec(m[2]);
   if (size && +size[1] < 16) assert.match(css, new RegExp(`@media\\(pointer:coarse\\)\\{[^@]*${m[1].trim().split(',').pop().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^{]*\\{font-size:16px`), m[1]);
  }
+});
+
+test('a trip or a dinner in a schedule lines up with the events: its icon takes the time column\'s width', () => {
+ const a = app();
+ const t = a.today();
+ const trip = a.card({ k: 'trip', r: { id: 'tr1', type: 'trip', title: 'Coast', start: t, end: t } }, { day: t });
+ const ev = a.card({ k: 'event', r: { id: 'ev1', type: 'event', title: 'Dentist', date: t, start: '09:30' } }, { day: t });
+ assert.match(trip, /<li class="card appointment[^"]*"><span class="kind">/);
+ assert.match(ev, /<li class="card appointment[^"]*">\s*<span class="time">/);
+ // one width, --lead, for both, in every list (Today, the day in Calendar, the week)
+ assert.match(css, /\.time\{width:var\(--lead,68px\);/);
+ assert.match(css, /\n\.appointment>\.kind\{width:var\(--lead\);/);
+ // nothing else sizes either column on its own
+ assert.doesNotMatch(css, /\.time\{[^}]*width:\d/);
+ assert.doesNotMatch(css, /\.kind\{width:\d+px[^}]*\}\s*\.appointment/);
+ assert.doesNotMatch(css, /\.agenda \.appointment \.kind/);
+ for (const m of css.matchAll(/--lead:\d+px/g)) assert.match(css.slice(Math.max(0, m.index - 40), m.index), /\.appointment\{$/, 'the width is set on the row');
 });
 
 // A page in the background with a newer release waiting: what reloadNow and leaving see.
