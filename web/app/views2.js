@@ -8,13 +8,13 @@ function projectRow(p) {
  const meta = [trip ? p.where : p.area, trip && p.start ? shortDate(p.start) : '', p.due ? 'Finish by ' + shortDate(p.due) : '',
   ts.length ? done + '/' + ts.length + ' tasks' : 'No tasks', pack.length ? pack.filter(i => !i.done).length + ' to pack' : ''];
  const cost = spent(p), budget = +p.budget || 0;
- return `<button type="button" class="project-row ${trip ? 'p0' : 'p3'}" data-act="open-rec" data-id="${p.id}">
+ return `<div class="project-entry"><button type="button" class="project-row ${trip ? 'p0' : 'p3'}" data-act="open-rec" data-id="${p.id}">
  <span class="summary-icon">${icon(trip ? 'plane' : 'folder', 20)}</span>
  <span class="project-name"><span class="ttl">${esc(p.title)}</span><span class="sub">${esc(meta.filter(Boolean).join(' · '))}</span>
  ${ts.length ? `<span class="bar"><span style="width:${Math.round(100 * done / ts.length)}%"></span></span>` : ''}</span>
  <span class="project-state"><span class="badge">${esc(trip ? tripLine(p) : p.status || 'Planning')}</span>
  ${budget || cost ? `<small class="${budget && cost > budget ? 'late' : ''}">${money(cost)}${budget ? ' of ' + money(budget) : ' spent'}</small>` : ''}</span>
- ${icon('chevron', 16)}</button>`;
+ ${icon('chevron', 16)}</button></div>`;
 }
 function viewProjects() {
  if (U.detail) return projectDetail(R.get(U.detail));

@@ -30,6 +30,10 @@ function addLinks(owner, ids) {
  const r = R.get(owner); if (!r) return; const cur = linksOf(r); ids.forEach(i => { if (!cur.includes(i)) cur.push(i); });
  patch(owner, { links: cur }, 'edited', 'Linked ' + ids.map(i => (R.get(i) || {}).title).join(', '));
 }
+function deleteRecord(id) {
+ const r = del(id);
+ if (r) toast('Deleted ' + (r.title || 'item'), () => put(r, 'restored'));
+}
 function finishTask(id) {
  const k0 = R.get(id); if (!k0) return;
  if (k0.done) { patch(id, { done: false, doneAt: 0, doneBy: '' }, 'reopened'); uncredit('task', k0, 'once'); return; }
@@ -274,7 +278,7 @@ function act(a, el) {
   case 'unlink': { const box = el.closest('[data-linkbox]'); const owner = box && box.dataset.linkbox; if (owner === '__form') { const v = $('flinks-v'); const cur = v.value.split(',').filter(x => x && x !== id); v.value = cur.join(','); $('flinks').innerHTML = formChips(cur); } else if (owner) { const r = R.get(owner); if (r) patch(owner, { links: linksOf(r).filter(x => x !== id) }, 'edited', 'Unlinked ' + ((R.get(id) || {}).title || '')); } break; }
   /* sheet common */
   case 'toggle-who': { el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); const box = el.closest('.field'); box.querySelector('input[type=hidden]').value = [...box.querySelectorAll('[data-act=toggle-who][aria-pressed=true]')].map(b => b.dataset.id).join(','); break; }
-  case 'del-rec': { const s = U.sheet; if (!s || !s.id) break; const r = del(s.id); closeSheet(); if (r) toast('Deleted ' + (r.title || 'item'), () => put(r, 'restored')); break; }
+  case 'del-rec': { const s = U.sheet; if (!s || !s.id) break; deleteRecord(s.id); closeSheet(); break; }
   case 'del-list': { const s = U.sheet; const l = R.get(s.id); if (!l) break; const its = itemsOf(l.id); its.forEach(i => del(i.id, true)); del(l.id); closeSheet(); U.listId = null; toast('Deleted ' + l.title, () => { put(l, 'restored'); its.forEach(i => put(i, false)); }); break; }
   /* reset */
   case 'reset-step': U.resetStep = Math.max(0, Math.min(RESET_STEPS.length - 1, (U.resetStep || 0) + +id)); render(true); window.scrollTo(0, 0); break;
