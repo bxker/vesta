@@ -30,7 +30,15 @@ function counts() {
 }
 function cntHtml(c) { if (!c) return ''; const [late, due] = c; return late ? `<span class="cnt" aria-label="${late} late">${late}</span>` : due ? `<span class="cnt soft" aria-label="${due} due today">${due}</span>` : ''; }
 // Preserve existing links while grouping trips and reviews under their parent destinations.
-const navOn = k => (U.view === 'trips' ? 'projects' : U.view === 'reset' ? 'today' : U.view) === k;
+const navOn = k => {
+ if (k === 'chores') return U.view === 'house';
+ if (k === 'atlas') return (U.view === 'projects' || U.view === 'trips') && U.planFilter === 'atlas';
+ if (k === 'house') return U.view === 'house';
+ if (k === 'projects') return (U.view === 'projects' || U.view === 'trips') && U.planFilter !== 'atlas';
+ return (U.view === 'trips' ? 'projects' : U.view === 'reset' ? 'today' : U.view) === k;
+};
+const PRIMARY = [['today', 'Today', 'today'], ['calendar', 'Calendar', 'cal'], ['chores', 'Chores', 'broom'], ['lists', 'Lists', 'list'], ['atlas', 'Atlas', 'plane'], ['pages', 'Notes', 'page'], ['more', 'More', 'more']];
+const moreOn = () => !['today', 'calendar', 'house', 'lists', 'pages'].includes(U.view) && !navOn('atlas');
 function navShortcuts(k) {
  const isList = k === 'lists', name = isList ? 'list' : 'page';
  const items = isList ? lists() : pages().slice(0, 8);
@@ -54,35 +62,33 @@ function owners(w) {
  if (!ids.length || HOME.people.length < 2) return '';
  return `<span class="owners" role="img" aria-label="${esc(whoText(w))}" title="${esc(whoText(w))}">${ids.slice(0, 2).map(avatar).join('')}${ids.length > 2 ? `<span class="initial pn">+${ids.length - 2}</span>` : ''}</span>`;
 }
+function e2eeOn() { return typeof VESTA !== 'undefined' && VESTA.household && VESTA.household.encrypted; }
+function e2eePill() {
+ const on = e2eeOn();
+ return `<span class="e2ee${on ? '' : ' off'}" title="${on ? 'This household is encrypted' : 'This household is not encrypted yet'}">${icon('lock', 14)}<span>${on ? 'Encrypted' : 'Local'}</span></span>`;
+}
+function memberStack() {
+ return `<span class="avatars" aria-hidden="true">${HOME.people.slice(0, 4).map(p => avatar(p.id)).join('')}</span>`;
+}
 function renderShell() {
  const sync = syncLabel();
  const v = U.view, C = counts();
- const sectionsTop = $('sections')?.scrollTop || 0;
- const brand = `<button type="button" class="ws" data-act="nav" data-v="today">${MARK}Vesta</button>`;
  const add = v === 'family' || v === 'reset' || (v === 'pages' && U.detail) ? '' : `<button type="button" class="btn primary create" data-act="quick-add" aria-label="Add something">${icon('plus', 20)}Add</button>`;
- const nav = ([k, label, ic]) => {
-  const shortcuts = k === 'lists' || k === 'pages';
-  const link = `<button type="button" class="sl" data-act="nav" data-v="${k}"${navOn(k) ? ' aria-current="page"' : ''}>${icon(ic)}${label}${cntHtml(C[k])}</button>`;
-  return shortcuts ? `<div class="branch">${link}${navShortcuts(k)}</div>` : link;
- };
- $('side').innerHTML = `<div class="mast">${brand}${themeBtn()}</div>
-<button type="button" class="sl find" data-act="search" aria-keyshortcuts="Control+k Meta+k"${v === 'search' ? ' aria-current="page"' : ''}>${icon('search')}Search<kbd>${/Mac|iPhone|iPad/.test(window.navigator?.platform) ? '⌘' : 'Ctrl '}K</kbd></button>
-${add}
-<nav id="sections" class="sections" aria-label="Main">${NAV.map(([heading, links]) => (heading ? `<div class="sh">${heading}</div>` : '') + links.map(nav).join('')).join('')}</nav>
-<div class="sfoot"><button class="household" type="button" data-act="household" aria-haspopup="dialog">${icon('home', 19)}<span><b>${esc(HOME.name || 'Our home')}</b><small>${sync}</small></span>${icon('chevron', 16)}</button></div>`;
- $('sections').scrollTop = sectionsTop;
- const dockNav = [['today', 'Today', 'today'], ['calendar', 'Calendar', 'cal'], ['tasks', 'Tasks', 'task'], ['lists', 'Lists', 'list'], ['more', 'More', 'more']];
- const inMore = !['today', 'calendar', 'tasks', 'lists'].includes(v);
-
- $('dock').innerHTML = dockNav.map(([k, l, ic]) => { const b = k === 'tasks' ? C.tasks[0] : 0; return `<button type="button" data-act="nav" data-v="${k}"${v === k || (k === 'more' && inMore) ? ' aria-current="page"' : ''}><span class="pill">${icon(ic)}${b ? `<i class="bub" aria-label="${b} late">${b}</i>` : ''}</span>${l}</button>`; }).join('');
+ $('side').innerHTML = '';
+ const current = k => k === 'more' ? moreOn() : navOn(k);
+ const pill = ([k, l, ic]) => `<button type="button" data-act="nav" data-v="${k}"${current(k) ? ' aria-current="page"' : ''}>${icon(ic, 18)}<span>${l}</span></button>`;
+ $('dock').innerHTML = PRIMARY.map(([k, l, ic]) => `<button type="button" data-act="nav" data-v="${k}"${current(k) ? ' aria-current="page"' : ''}><span class="pill">${icon(ic)}${k === 'more' && C.tasks[0] ? `<i class="bub" aria-label="${C.tasks[0]} late">${C.tasks[0]}</i>` : ''}</span>${l}</button>`).join('');
  const filter = ['today', 'tasks', 'calendar', 'goals', 'house'].includes(v);
  const personLabel = U.who === 'all' ? 'Everyone' : U.who === ME ? 'Me' : pName(U.who);
  const showStatus = stale || readOnly || mode === 'gone';
  return `<div class="top">
- <button type="button" class="ws" data-act="household" aria-haspopup="dialog" aria-label="${esc(HOME.name || 'Our home')}, household menu">${MARK}Vesta${icon('down', 14)}</button>
- <div class="r">${filter ? `<button type="button" class="scope" data-act="scope" aria-haspopup="dialog" aria-label="Showing work for ${esc(personLabel)}">${U.who === 'all' ? icon('people', 18) : avatar(U.who)}<span>${esc(personLabel)}</span>${icon('down',14)}</button>` : ''}
- <button type="button" class="tsearch" data-act="search" aria-label="Search">${icon('search', 23)}</button>
- ${['today','more'].includes(v) ? add : ''}</div></div>
+ <button type="button" class="ws" data-act="household" aria-haspopup="dialog" aria-label="${esc(HOME.name || 'Our home')}, household menu">${MARK}<span class="ws-name">${esc(HOME.name || 'Our home')}</span>${memberStack()}${icon('down', 14)}</button>
+ <nav class="nav-pill" aria-label="Main">${PRIMARY.map(pill).join('')}</nav>
+ <div class="r">${e2eePill()}${filter ? `<button type="button" class="scope" data-act="scope" aria-haspopup="dialog" aria-label="Showing work for ${esc(personLabel)}">${U.who === 'all' ? icon('people', 18) : avatar(U.who)}<span>${esc(personLabel)}</span>${icon('down',14)}</button>` : ''}
+ <button type="button" class="tsearch" data-act="search" aria-label="Search" aria-keyshortcuts="Control+k Meta+k">${icon('search', 20)}</button>
+ <button type="button" class="iconbtn" data-act="nav" data-v="family" aria-label="Settings">${icon('tune', 20)}</button>
+ ${themeBtn()}
+ ${add}</div></div>
  ${showStatus ? `<div class="mobile-status" role="status">${sync}</div>` : ''}`;
 }
 function whoFilter() {
@@ -206,41 +212,88 @@ function viewToday() {
  const due = its.filter(x => !scheduled(x) && !x.r.paidFor && !(x.k === 'task' && taskLate(x.r)));
  const nextTask = !nextEv && !lateN && (due.find(x => x.k === 'task')?.r ||
   openTasks().filter(k => k.due > t && forF(k) && waitState(k) !== 'waiting').sort((a, b) => a.due.localeCompare(b.due))[0]);
- return `<header class="welcome">
- <div class="greeting"><div class="date">${icon('today', 20)}${WDL[d.getDay()]}, ${MOL[d.getMonth()]} ${d.getDate()}
- ${lateN ? `<button type="button" class="late-link" data-act="show-late">${lateN} late</button>` : ''}</div>
- <h1 id="screen-title" tabindex="-1">${part}${ME ? ', ' + esc(pName(ME)) : ''}</h1></div>
- <img class="landscape" src="cottage.png" alt="">
- ${whoFilter()}
-</header>
-<div class="day-plan">
- <div class="phone-week">${strip}</div>
- <div class="agenda">
- ${captureBox('cap-today')}
- ${agenda.length ? `<section>${heading('cal', 'Schedule', agenda.length, add('event'))}${cards(agenda, { day: t, nextEv })}</section>` : ''}
-
+ const jobs = routines().filter(forF);
+ const choreDue = jobs.filter(r => r.next && r.next <= t);
+ const choreDone = jobs.filter(r => r.lastDone === t);
+ const choreTotal = choreDue.length + choreDone.filter(r => !choreDue.includes(r)).length;
+ const chorePct = choreTotal ? Math.round(choreDone.length / choreTotal * 100) : (jobs.length ? 100 : 0);
+ const eventN = agenda.filter(x => x.k === 'event').length;
+ const tripStat = nextTrip && nextTrip.start ? (diffDays(nextTrip.start, t) > 0 ? diffDays(nextTrip.start, t) + 'd' : 'Now') : '—';
+ const listChoices = lists();
+ if (U.todayList && !listChoices.some(l => l.id === U.todayList)) U.todayList = '';
+ const todayList = listChoices.find(l => l.id === U.todayList) || groc || listChoices[0];
+ const todayItems = todayList ? itemsOf(todayList.id).filter(i => isPlainList(todayList) || !i.done).slice(0, 6) : [];
+ const packTrip = nextTrip;
+ const packItems = packTrip ? of('pack').filter(i => i.trip === packTrip.id && !i.done).slice(0, 6) : [];
+ const noteCards = pages().slice(0, 3);
+ const wikiOf = p => [...String(p.body || '').matchAll(/\[\[([^\]]+)\]\]/g)].map(m => m[1]).slice(0, 3);
+ const tagsFor = p => typeof tagsOf === 'function' ? tagsOf(p).slice(0, 3) : [];
+ const bentoHead = (title, chip, extra = '') => `<div class="c-head"><h2>${title}</h2>${chip ? `<span class="pill-chip">${chip}</span>` : ''}${extra}</div>`;
+ return `<div class="bento">
+ <section class="bento-card hero-card span-12">
+  <div class="hero-copy">
+   <div class="date">${icon('today', 18)}${WDL[d.getDay()]}, ${MOL[d.getMonth()]} ${d.getDate()}
+   ${lateN ? `<button type="button" class="late-link" data-act="show-late">${lateN} late</button>` : ''}</div>
+   <h1 id="screen-title" tabindex="-1">${part}${ME ? ', ' + esc(pName(ME)) : ''}</h1>
+   <p class="hero-weather">Weather stays off this device. The day below uses the household’s own plans.</p>
+  </div>
+  <div class="statbar">
+   <div><b>${eventN}</b><small>Events today</small></div>
+   <div><b>${chorePct}%</b><small>Chores done</small></div>
+   <div><b>${esc(tripStat)}</b><small>${nextTrip ? esc(nextTrip.title) : 'Next trip'}</small></div>
+  </div>
+ </section>
+ <section class="bento-card span-12 capture-card">${whoFilter()}${captureBox('cap-today')}<div class="phone-week">${strip}</div></section>
+ <section class="bento-card span-7 schedule-card">
+  ${bentoHead('Schedule', agenda.length ? agenda.length + ' today' : 'Clear', `<button type="button" class="linkish" data-act="nav" data-v="calendar">Calendar ${icon('arrow', 16)}</button>`)}
+  ${agenda.length ? cards(agenda, { day: t, nextEv }) : `<button type="button" class="free-day" data-act="new-event" data-id="${t}">${icon('cal',19)}<span>No events today</span>Add event</button>`}
+  ${add('event')}
+ </section>
+ <section class="bento-card span-5 chores-card">
+  ${bentoHead('Chores & Sunday Reset', chorePct + '%', `<button type="button" class="linkish" data-act="nav" data-v="chores">Chores ${icon('arrow', 16)}</button>`)}
+  <div class="bar chore-bar" role="progressbar" aria-label="Chore progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${chorePct}"><span style="width:${chorePct}%"></span></div>
+  ${choreDue.length ? `<ul class="cards">${choreDue.slice(0, 5).map(r => card({ k: 'routine', r }, { day: t, late: routineLate(r) })).join('')}</ul>` : '<p class="empty">No chores due today.</p>'}
+  ${pointsOn() ? `<p class="points-pill">${weekPoints(thisWeek())} of ${targetFor(thisWeek())} points this week</p>` : ''}
+  ${showReset ? `<button type="button" class="summary reset-link" data-act="nav" data-v="reset"><span class="summary-copy"><b>Weekly review</b><small>${HOME.lastReset ? 'Last done ' + dayLabel(HOME.lastReset) : 'Plan the week together'}</small></span>${icon('chevron', 15)}</button>` : ''}
+ </section>
  ${lateN ? `<section class="overdue" id="overdue" tabindex="-1">${heading('clock', 'Late', lateN)}${cards(late, { late: true })}</section>` : ''}
- <section>${heading('task', 'To do', due.length, add('task'))}
- ${due.length ? cards(due, { day: t, nextTask }) : '<p class="empty">Nothing due today.</p>'}</section>
- ${!agenda.length ? `<button type="button" class="free-day" data-act="new-event" data-id="${t}">${icon('cal',19)}<span>No events today</span>Add event</button>` : ''}
- ${nextTask && nextTask.due > t ? `<section>${heading('arrow', 'Next up')}${cards([{ k: 'task', r: nextTask }])}</section>` : ''}
- ${waitingT.length ? `<section>${heading('clock', 'Waiting', waitingT.length)}${cards(waitingT)}</section>` : ''}
- ${focusH.length ? `<section>${heading('goal', 'Habit check-ins', focusH.length, '<button type="button" class="linkish" data-act="gview" data-id="habits">All habits</button>')}<ul class="cards">${focusH.slice(0, 5).map(habitCard).join('')}</ul></section>` : ''}
- </div>
- <div class="overview">
- <section class="week-box"><h2>Next 7 days<button type="button" class="linkish" data-act="nav" data-v="calendar">Calendar ${icon('arrow', 16)}</button></h2>${strip}</section>
- <section class="glance"><h2>At a glance</h2>
+ <section class="bento-card span-7">
+  ${bentoHead('To do', due.length ? String(due.length) : 'Clear', add('task'))}
+  ${due.length ? cards(due, { day: t, nextTask }) : '<p class="empty">Nothing due today.</p>'}
+  ${nextTask && nextTask.due > t ? `${heading('arrow', 'Next up')}${cards([{ k: 'task', r: nextTask }])}` : ''}
+  ${waitingT.length ? `${heading('clock', 'Waiting', waitingT.length)}${cards(waitingT)}` : ''}
+  ${focusH.length ? `${heading('goal', 'Habit check-ins', focusH.length, '<button type="button" class="linkish" data-act="gview" data-id="habits">All habits</button>')}<ul class="cards">${focusH.slice(0, 5).map(habitCard).join('')}</ul>` : ''}
+ </section>
+ <section class="bento-card span-5 lists-card">
+  ${bentoHead('Lists & Packing', todayList ? countOf(todayList) + ' left' : 'None', `<button type="button" class="linkish" data-act="nav" data-v="lists">Lists ${icon('arrow', 16)}</button>`)}
+  ${listChoices.length ? `<div class="seg list-tabs" role="tablist">${listChoices.slice(0, 4).map(l => `<button type="button" data-act="today-list" data-id="${esc(l.id)}" aria-pressed="${todayList && todayList.id === l.id}">${esc(l.title)}</button>`).join('')}</div>` : ''}
+  ${todayItems.length ? `<ul class="items">${todayItems.map(i => `<li class="item${i.done ? ' done' : ''}">${isPlainList(todayList) ? '<span class="bullet" aria-hidden="true"></span>' : `<button type="button" class="ctick${i.done ? ' on' : ''}" data-act="item-tick" data-id="${i.id}" aria-label="${i.done ? 'Put back' : 'Check off'}: ${esc(i.title)}">${TICK}</button>`}<button type="button" class="ib" data-act="open-rec" data-id="${i.id}"><span class="ttl" dir="auto">${esc(i.title)}</span></button>${owners(i.who)}</li>`).join('')}</ul>` : `<p class="empty">${todayList ? 'All done.' : 'Make a list to start packing or shopping.'}</p>`}
+  ${packItems.length ? `<h2>Packing</h2><ul class="items">${packItems.map(p => `<li class="item"><button type="button" class="ctick${p.done ? ' on' : ''}" data-act="pack-tick" data-id="${p.id}" aria-label="Packed: ${esc(p.title)}">${TICK}</button><button type="button" class="ib" data-act="open-rec" data-id="${p.id}"><span class="ttl">${esc(p.title)}</span><span class="sub">${esc(whoText(p.who))}</span></button></li>`).join('')}</ul>` : ''}
+ </section>
+ <section class="bento-card span-6 atlas-card">
+  ${bentoHead('Travel Atlas', nextTrip ? tripLineSafe(nextTrip) : 'No trip', `<button type="button" class="linkish" data-act="nav" data-v="atlas">Explore ${icon('arrow', 16)}</button>`)}
+  <div class="atlas-preview">
+   <div class="atlas-canvas" aria-hidden="true"></div>
+   ${nextTrip ? `<button type="button" class="trip-badge" data-act="open-rec" data-id="${esc(nextTrip.id)}"><b>${esc(nextTrip.title)}</b><small>${esc(nextTrip.where || tripLineSafe(nextTrip))}</small></button>` : '<p class="empty">Plan a trip to see it here.</p>'}
+  </div>
+ </section>
+ <section class="bento-card span-6 notes-card">
+  ${bentoHead('Linked Notes', noteCards.length ? String(noteCards.length) : 'None', `<button type="button" class="linkish" data-act="nav" data-v="pages">Notes ${icon('arrow', 16)}</button>`)}
+  ${noteCards.length ? noteCards.map(p => `<button type="button" class="mini-note" data-act="open-rec" data-id="${esc(p.id)}"><b dir="auto">${esc(p.title || 'Untitled')}</b><span>${wikiOf(p).map(w => `<i class="wiki">[[${esc(w)}]]</i>`).join('')}${tagsFor(p).map(tag => `<i class="hash">#${esc(tag)}</i>`).join('')}</span></button>`).join('') : '<p class="empty">Notes you pin or edit recently show up here.</p>'}
+ </section>
+ <section class="bento-card span-12 glance">
+  ${bentoHead('At a glance', '')}
+  <section class="week-box"><h2>Next 7 days<button type="button" class="linkish" data-act="nav" data-v="calendar">Calendar ${icon('arrow', 16)}</button></h2>${strip}</section>
 ${tile('p2', 'cart', 'open-list', '', groc && groc.id, groc ? groc.title : 'Shopping', gl.length + (gl.length === 1 ? ' item' : ' items'), gl.slice(0, 3).map(i => i.title).join(', ') || (groc ? 'All done' : 'Create a list'))}
 ${tile('p3', 'meal', 'nav', 'meals', '', 'Dinner tonight', tonight ? tonight.title : 'Not planned', tonight ? (tonight.cook ? pName(tonight.cook) + ' cooking' : 'Planned') : 'Plan the week')}
 ${tile('p1', 'bill', 'nav', 'money', '', 'Bills, next 30 days', money(due30.reduce((s, b) => s + (+b.amount || 0), 0)), due30.length ? due30.length + (due30.length === 1 ? ' bill' : ' bills') + ', next ' + due30[0].title : bills().length ? 'Nothing due' : 'Add your bills')}
 ${tile('p3', 'project', 'nav', 'projects', '', 'Projects', activeP.length + ' active', activeP[0] ? activeP[0].title : projects().length ? 'None active' : 'Start one')}
 ${tile('p4', 'goal', 'gview', '', 'quarter', 'Goals this quarter', qGoals.length + ' in Q' + q.q, qGoals[0] ? 'Next: ' + qGoals.sort((a, b) => a.due.localeCompare(b.due))[0].title : 'Nothing due')}
 ${tile('p0', 'plane', nextTrip ? 'open-rec' : 'nav', nextTrip ? '' : 'trips', nextTrip && nextTrip.id, 'Next trip', nextTrip ? nextTrip.title : 'Plan a trip', nextTrip && nextTrip.start ? (diffDays(nextTrip.start, t) > 0 ? diffDays(nextTrip.start, t) + ' days away' : 'Happening now') : nextTrip ? 'Dates not set' : trips().length + ' trips')}
-</section>
- ${showReset ? tile('reset-link', 'reset', 'nav', 'reset', '', 'Weekly review', '', (HOME.lastReset ? 'Last done ' + dayLabel(HOME.lastReset) : 'Plan the week together') + (pointsOn() ? ' · ' + weekPoints(thisWeek()) + ' of ' + targetFor(thisWeek()) + ' points this week' : '')) : ''}
- </div>
+ </section>
 </div>`;
 }
+const tripLineSafe = tr => { const t = today(); if (!tr.start) return 'Dates not set'; const d = diffDays(tr.start, t); return d > 1 ? d + ' days away' : d === 1 ? 'Tomorrow' : d === 0 ? 'Starts today' : (tr.end || tr.start) >= t ? 'Happening now' : 'Finished'; };
 
 /* ================= Calendar ================= */
 function viewCalendar() {
