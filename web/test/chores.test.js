@@ -12,7 +12,7 @@ const home = (points, ids = ['ana', 'ben']) => ({ name: 'Home', people: ids.map(
 const job = o => ({ id: 'rt_sink', type: 'routine', title: 'Wipe sink', every: 1, unit: 'weeks', area: 'Bathroom', effort: 'medium', next: day(0), who: [], ...o });
 // The whole app but views2.js, which only draws; render is a stub, RESET_STEPS is views2.js's.
 const app = zone => load(['core.js', 'editor.js', 'views1.js', 'sheets.js', 'actions.js'],
-  ['routineDone', 'finishTask', 'act', 'credit', 'uncredit', 'awardId', 'awardKey', 'awardsIn', 'weekPoints', 'thisWeek', 'targetFor', 'homeDay', 'pointsNote', 'viewChores', 'choreCard', 'card', 'U'],
+  ['routineDone', 'finishTask', 'act', 'credit', 'uncredit', 'awardId', 'awardKey', 'awardsIn', 'weekPoints', 'thisWeek', 'addDays', 'targetFor', 'homeDay', 'pointsNote', 'viewChores', 'choreCard', 'card', 'U'],
   `function render() {} const RESET_STEPS = ['Look back', 'Done'];${zone ? ` window.VESTA_NOTICES = { state: { status: { zone: ${JSON.stringify(zone)} } } };` : ''}`);
 const press = (a, act, id, more = {}) => a.act(act, { dataset: { id, ...more }, closest: () => null });
 
@@ -195,7 +195,7 @@ test('weeks start on Monday in the household’s time zone, and an ended week ke
   assert.equal(other.homeDay(ms), (() => { const d = new Date(ms); return local(d); })());
 
   const a = app(); a.setHome(home({ on: true, targets: { '2026-12-28': 12 } })); a.setMe('ana');
-  const last = a.thisWeek() > '2027-01-04' ? '2027-01-04' : '2026-12-28';
+  const last = a.addDays(a.thisWeek(), -7);
   a.R.set('aw_task_tk_9_once', { id: 'aw_task_tk_9_once', type: 'award', key: 'task_tk_9_once', kind: 'task', item: 'tk_9', title: 'Old', pts: 1, day: last, week: last, by: 'ana' });
   a.R.set('tk_9', { id: 'tk_9', type: 'task', title: 'Old', done: true, doneBy: 'ana' });
   a.finishTask('tk_9'); // reopened in a later week
