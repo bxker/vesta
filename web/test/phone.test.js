@@ -12,6 +12,8 @@ const css = file('app/app.css').toString();
 function app() {
  const a = load(['core.js', 'editor.js', 'views1.js', 'sheets.js', 'actions.js'],
   ['viewToday', 'renderShell', 'reloadFor', 'serverBuild'], 'function render() {}');
+ a.els.dock = { innerHTML: '' };
+ a.els.side = { innerHTML: '' };
  a.setHome({ name: 'Our home', people: [{ id: 'ana', name: 'Ana', c: 1 }, { id: 'sam', name: 'Sam', c: 2 }] });
  a.setMe('ana');
  return a;
@@ -52,7 +54,7 @@ test('the phone header stays clear of the status bar, and the feed clears the fl
  assert.match(css, /--bar:calc\(72px \+ env\(safe-area-inset-top\)\)/);
  assert.match(css, /@media\(max-width:768px\)\{[^@]*--bar:calc\(64px \+ env\(safe-area-inset-top\)\)/);
  assert.match(css, /main\{padding:calc\(var\(--bar\) \+ 12px\)/);
- assert.match(css, /nav\.dock\{[^}]*height:54px/);
+ assert.match(css, /nav\.dock\{[^}]*height:58px/);
  assert.match(css, /backdrop-filter:blur\(16px\)/);
  assert.match(css, /body\.signin \.dock,body\.signin \.top,body\.signin \.side\{display:none!important\}/);
 });
@@ -65,6 +67,19 @@ test('phone tap targets stay large, and fields do not zoom', () => {
   const size = /font-size:(\d+)px/.exec(m[2]);
   if (size && +size[1] < 16) assert.match(css, new RegExp(`@media\\(pointer:coarse\\)\\{[^@]*${m[1].trim().split(',').pop().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^{]*\\{font-size:16px`), m[1]);
  }
+});
+
+test('the phone dock has five tabs, and desktop keeps the wider pill', () => {
+ const a = app();
+ a.els.dock = { innerHTML: '' };
+ a.els.side = { innerHTML: '' };
+ a.U.view = 'today';
+ const top = a.renderShell();
+ const dock = [...a.els.dock.innerHTML.matchAll(/data-v="([^"]+)"[^>]*>[\s\S]*?<\/span>([^<]+)/g)].map(m => [m[1], m[2]]);
+ assert.deepEqual(dock, [['today', 'Today'], ['calendar', 'Calendar'], ['tasks', 'Tasks'], ['lists', 'Lists'], ['more', 'More']]);
+ assert.match(top, /class="nav-pill"/);
+ for (const label of ['Today', 'Calendar', 'Chores', 'Lists', 'Atlas', 'Notes', 'More']) assert.match(top, new RegExp('>' + label + '<'));
+ assert.match(css, /nav\.dock button\[aria-current=page\]\{[^}]*background:var\(--ink\)/);
 });
 
 // A page in the background with a newer release waiting: what reloadNow and leaving see.

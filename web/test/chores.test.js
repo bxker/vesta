@@ -261,8 +261,13 @@ test('status keeps a word and a mark without colour, and motion follows the devi
   assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\*,\*::before,\*::after\{animation:none!important;transition:none!important\}\}/);
 });
 
-test('on a phone, More leads to Home and its room view', () => {
+test('on a phone, More leads to Chores and its room view', () => {
   const r = load(['core.js', 'editor.js', 'views1.js', 'views2.js', 'notes.js', 'sheets.js', 'actions.js'], ['viewMore'], 'function viewSearch() { return ""; } window.scrollTo = () => {};');
-  assert.match(r.viewMore(), /data-v="house"[^>]*>.*?Home/s);
-  assert.doesNotMatch(r.viewMore(), /data-v="chores"/);
+  const html = r.viewMore();
+  assert.match(html, /data-v="chores"[^>]*>[\s\S]*Chores/);
+  assert.match(html, /data-v="atlas"/);
+  assert.match(html, /data-v="pages"/);
+  assert.match(html, /data-v="family"[\s\S]*summary-icon/);
+  assert.doesNotMatch(html, /data-v="tasks"/);
+  assert.doesNotMatch(html, /Projects and trips|Goals and habits|Notes and folders|Due work and check-ins/);
 });
