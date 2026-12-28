@@ -1,4 +1,5 @@
-<!-- The title starts with a type (feat: fix: docs: …): the next version comes from it. -->
+<!-- Start every commit and the PR title with a type. Check both before pushing with
+     PR_TITLE='feat: your title' make check-pr -->
 
 **What changes for people using Vesta**
 
