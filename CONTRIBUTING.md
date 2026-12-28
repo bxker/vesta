@@ -28,8 +28,18 @@ make lint    # golangci-lint 2
 ## Pull requests
 
 Commits and pull request titles start with a type, such as `feat: ` or `fix: `, because the next
-version number comes from them. The [README](README.md#releases) lists the types. CI shows which
-version a pull request would release.
+version number comes from them. The [README](README.md#releases) lists the types. After committing, check the
+branch and proposed title before pushing. Run this with up-to-date release tags and the full
+history since the last release.
+
+```sh
+git fetch origin --tags
+PR_TITLE='feat: add a meal planner' make check-pr
+```
+
+The check prints the proposed version, or nothing if no release is needed. It rejects any
+untyped non-merge commit since the last release, even when the title is valid. `make test`
+tests the versioning script on fixtures, so it cannot catch a typo in your own commit.
 
 ## License
 

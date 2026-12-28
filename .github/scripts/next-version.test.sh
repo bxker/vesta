@@ -46,5 +46,6 @@ want 1.11.0 --strict "feat: x"
 PR_TITLE="Add x" && export PR_TITLE
 want error --strict "feat: x"
 PR_TITLE="feat: x"
+want error --strict "test: add coverage" "Missing type" # a valid PR title cannot fix a commit
 want 1.11.0 --strict "feat: x"
 [ $failed = 0 ] && echo "next-version: ok"

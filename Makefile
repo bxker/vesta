@@ -1,4 +1,4 @@
-.PHONY: run test lint image
+.PHONY: run test check-pr lint image
 
 DATA ?= .data
 
@@ -11,6 +11,10 @@ test:
 	for f in web/app/*.js; do node --check "$$f" || exit 1; done
 	node --test web/test/*.test.js
 	sh .github/scripts/next-version.test.sh
+
+check-pr: ## Check the actual commits and proposed title with CI's strict release rules
+	@: "$${PR_TITLE:?Set PR_TITLE to the proposed pull request title}"
+	@sh .github/scripts/next-version.sh --strict
 
 lint:
 	golangci-lint run
