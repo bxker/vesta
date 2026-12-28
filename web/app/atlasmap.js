@@ -36,6 +36,18 @@ function mapControl(map, label, html, action) {
  control.addTo(map);
 }
 
+function atlasDark() {
+ const theme = document.documentElement.getAttribute('data-vesta-theme');
+ if (theme === 'dark') return true;
+ if (theme === 'light') return false;
+ return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+}
+function atlasPalette() {
+ return atlasDark()
+  ? { ocean:'#0f1d2e', land:'#1e3046', border:'#334b68', lake:'#0f1d2e', river:'#3d5a78', road:'#4a627c', detail:'#334b68' }
+  : { ocean:'#b6dce8', land:'#f4f4e6', border:'#95b7ac', lake:'#b6dce8', river:'#9acddb', road:'#e8cc9e', detail:'#b6bcae' };
+}
+
 // Load one local file rather than sending the viewport to a map service.
 // Only the lines intersecting the visible region go to Leaflet.
 let detailData;
@@ -54,6 +66,7 @@ function regionalLines(map,cartography) {
   const data = await detailData;
   if (!active || !data || map.getZoom()<5 || !map.hasLayer(cartography)) return;
   const bounds = map.getBounds().pad(0.15);
+  const paint = atlasPalette();
   function draw(lines,style) {
    const coordinates = [];
    for (const [west,south,east,north,points] of lines) {
@@ -62,11 +75,28 @@ function regionalLines(map,cartography) {
    if (coordinates.length) L.geoJSON({type:'MultiLineString',coordinates},{interactive:false,...style}).addTo(layer);
   }
   layer.clearLayers();
-  draw(data.borders,{color:'#b6bcae',weight:0.8,dashArray:'3 3'});
-  draw(data.rivers,{color:'#9acddb',weight:1.2});
-  if (map.getZoom()>=6) draw(data.roads,{color:'#e8cc9e',weight:1.35});
+  draw(data.borders,{color:paint.detail,weight:0.8,dashArray:'3 3'});
+  draw(data.rivers,{color:paint.river,weight:1.2});
+  if (map.getZoom()>=6) draw(data.roads,{color:paint.road,weight:1.35});
  }
  map.on('moveend',update);
+ map.atlasDetail = update;
+}
+
+function paintAtlasMap(view) {
+ if (!view || !view.land) return;
+ const paint = atlasPalette();
+ view.land.setStyle({ color: paint.border, fillColor: paint.land, fillOpacity: 1, weight: 0.85 });
+ view.lakes.setStyle({ fillColor: paint.lake, fillOpacity: 1, stroke: false });
+ if (view.map.atlasDetail) view.map.atlasDetail();
+ if (view.map.getContainer()) view.map.getContainer().style.background = paint.ocean;
+}
+function watchAtlasTheme() {
+ if (watchAtlasTheme.on) return;
+ watchAtlasTheme.on = true;
+ const redraw = () => { paintAtlasMap(atlasView); paintAtlasMap(pinEditor); };
+ if (window.MutationObserver) new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-vesta-theme'] });
+ if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
 }
 
 function createAtlasMap(container, regions) {
@@ -79,13 +109,16 @@ function createAtlasMap(container, regions) {
  observer.observe(container);
  map.on('unload',()=>observer.disconnect());
  const cartography = L.layerGroup().addTo(map);
+ const paint = atlasPalette();
+ container.style.background = paint.ocean;
  const draw = (coordinates,type,style) => L.geoJSON({type,coordinates},{interactive:false,...style}).addTo(cartography);
- draw(regions.land,'MultiPolygon',{color:'#95b7ac',weight:0.85,fillColor:'#f4f4e6',fillOpacity:1});
+ const land = draw(regions.land,'MultiPolygon',{color:paint.border,weight:0.85,fillColor:paint.land,fillOpacity:1});
  regionalLines(map,cartography);
- draw(regions.lakes,'MultiPolygon',{stroke:false,fillColor:'#b6dce8',fillOpacity:1});
+ const lakes = draw(regions.lakes,'MultiPolygon',{stroke:false,fillColor:paint.lake,fillOpacity:1});
  L.control.zoom({position:'topright'}).addTo(map);
  L.control.attribution({prefix:false}).addTo(map).addAttribution('Natural Earth');
- return {map,cartography};
+ watchAtlasTheme();
+ return {map,cartography,land,lakes};
 }
 
 // Reserve space for pins before placing country and city names.
@@ -139,8 +172,11 @@ async function mountAtlas() {
   return;
  }
  if (view !== atlasView) return;
- const {map} = createAtlasMap(container,regions);
- view.map = map;
+ const created = createAtlasMap(container,regions);
+ view.map = created.map;
+ view.land = created.land;
+ view.lakes = created.lakes;
+ const {map} = created;
  const pins = [...atlasSummary(atlasRows()).pins.values()];
  const points = pins.map(([{place}]) => [place.lat,place.lon]);
  const markers = L.layerGroup().addTo(map), labels = L.layerGroup().addTo(map);
@@ -223,8 +259,11 @@ async function openPinPicker() {
   return;
  }
  if (pinEditor !== editor) return;
- const {map,cartography} = createAtlasMap($('pin-map'),regions);
- editor.map = map;
+ const created = createAtlasMap($('pin-map'),regions);
+ editor.map = created.map;
+ editor.land = created.land;
+ editor.lakes = created.lakes;
+ const {map,cartography} = created;
  let marker, selection = null, selectedCity = null, streetLayer;
  const search = $('pin-search'), results = $('pin-results'), accept = $('use-pin');
  const labels = L.layerGroup().addTo(map);

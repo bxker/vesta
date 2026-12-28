@@ -37,8 +37,9 @@ const navOn = k => {
  if (k === 'projects') return (U.view === 'projects' || U.view === 'trips') && U.planFilter !== 'atlas';
  return (U.view === 'trips' ? 'projects' : U.view === 'reset' ? 'today' : U.view) === k;
 };
-const PRIMARY = [['today', 'Today', 'today'], ['calendar', 'Calendar', 'cal'], ['chores', 'Chores', 'broom'], ['lists', 'Lists', 'list'], ['atlas', 'Atlas', 'plane'], ['pages', 'Notes', 'page'], ['more', 'More', 'more']];
-const moreOn = () => !['today', 'calendar', 'house', 'lists', 'pages'].includes(U.view) && !navOn('atlas');
+const PRIMARY = [['today', 'Today', 'today'], ['calendar', 'Calendar', 'cal'], ['tasks', 'Tasks', 'task'], ['chores', 'Chores', 'broom'], ['lists', 'Lists', 'list'], ['atlas', 'Atlas', 'plane'], ['pages', 'Notes', 'page'], ['more', 'More', 'more']];
+const DOCK = [['today', 'Today', 'today'], ['calendar', 'Calendar', 'cal'], ['tasks', 'Tasks', 'task'], ['lists', 'Lists', 'list'], ['more', 'More', 'more']];
+const moreOn = keys => !keys.some(k => k !== 'more' && (k === 'tasks' ? U.view === 'tasks' : navOn(k)));
 function navShortcuts(k) {
  const isList = k === 'lists', name = isList ? 'list' : 'page';
  const items = isList ? lists() : pages().slice(0, 8);
@@ -75,9 +76,10 @@ function renderShell() {
  const v = U.view, C = counts();
  const add = v === 'family' || v === 'reset' || (v === 'pages' && U.detail) ? '' : `<button type="button" class="btn primary create" data-act="quick-add" aria-label="Add something">${icon('plus', 20)}Add</button>`;
  $('side').innerHTML = '';
- const current = k => k === 'more' ? moreOn() : navOn(k);
- const pill = ([k, l, ic]) => `<button type="button" data-act="nav" data-v="${k}"${current(k) ? ' aria-current="page"' : ''}>${icon(ic, 18)}<span>${l}</span></button>`;
- $('dock').innerHTML = PRIMARY.map(([k, l, ic]) => `<button type="button" data-act="nav" data-v="${k}"${current(k) ? ' aria-current="page"' : ''}><span class="pill">${icon(ic)}${k === 'more' && C.tasks[0] ? `<i class="bub" aria-label="${C.tasks[0]} late">${C.tasks[0]}</i>` : ''}</span>${l}</button>`).join('');
+ const current = (k, keys) => k === 'more' ? moreOn(keys) : k === 'tasks' ? U.view === 'tasks' : navOn(k);
+ const pill = ([k, l, ic]) => `<button type="button" data-act="nav" data-v="${k}"${current(k, PRIMARY.map(([id]) => id)) ? ' aria-current="page"' : ''}>${icon(ic, 18)}<span>${l}</span></button>`;
+ const dockKeys = DOCK.map(([id]) => id);
+ $('dock').innerHTML = DOCK.map(([k, l, ic]) => `<button type="button" data-act="nav" data-v="${k}"${current(k, dockKeys) ? ' aria-current="page"' : ''}><span class="pill">${icon(ic)}${k === 'tasks' && C.tasks[0] ? `<i class="bub" aria-label="${C.tasks[0]} late">${C.tasks[0]}</i>` : ''}</span>${l}</button>`).join('');
  const filter = ['today', 'tasks', 'calendar', 'goals', 'house'].includes(v);
  const personLabel = U.who === 'all' ? 'Everyone' : U.who === ME ? 'Me' : pName(U.who);
  const showStatus = stale || readOnly || mode === 'gone';
