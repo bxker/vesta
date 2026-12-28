@@ -70,6 +70,14 @@ func eventOn(e store.Item, day string) bool {
 		return ok && n%14 == 0
 	case "monthly":
 		return day[8:] == date[8:]
+	case "semiannual":
+		start, err := time.Parse(dayFormat, date)
+		target, targetErr := time.Parse(dayFormat, day)
+		if err != nil || targetErr != nil || (target.Month()-start.Month())%6 != 0 {
+			return false
+		}
+		last := time.Date(target.Year(), target.Month()+1, 0, 0, 0, 0, 0, time.UTC)
+		return target.Day() == min(start.Day(), last.Day())
 	case "yearly":
 		return day[5:] == date[5:]
 	}
