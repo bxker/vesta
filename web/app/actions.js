@@ -78,10 +78,13 @@ function routineTurn(id, to) {
  toast(to ? `${pName(ch.who[0])} has this turn now` : `${turnName(ch.who[0])} turn now`, () => patch(id, prev, 'edited', 'Undid the turn change'));
 }
 function billPaid(id) {
- const b = R.get(id); if (!b) return; const prev = { due: b.due, paidFor: b.paidFor, history: b.history };
+ const b = R.get(id); if (!b) return; const prev = { due: b.due, paidFor: b.paidFor, history: b.history, repeatDay: b.repeatDay };
  const hist = [...(b.history || []), { d: today(), amt: +b.amount || 0, by: me() }].slice(-24);
- const nx = b.repeat ? billNext(b.due || today(), b.repeat) : '';
- patch(id, nx ? { due: nx, history: hist } : { paidFor: true, history: hist }, 'paid', money(b.amount) + (nx ? ' · next due ' + shortDate(nx) : ''));
+ // Remember the original day across a shorter month, e.g. Aug 31 → Feb 28 → Aug 31.
+ const due = b.due || today();
+ const repeatDay = b.repeat === 'semiannual' ? b.repeatDay || pd(due).getDate() : undefined;
+ const nx = billNext(due, b.repeat, repeatDay);
+ patch(id, nx ? { due: nx, repeatDay, history: hist } : { paidFor: true, history: hist }, 'paid', money(b.amount) + (nx ? ' · next due ' + shortDate(nx) : ''));
  toast(`Paid ${b.title}${nx ? '. Next due ' + shortDate(nx) : ''}`, () => patch(id, prev, 'reopened'));
 }
 function shopWeek(base, groc = groceryList()) {
@@ -412,7 +415,9 @@ document.addEventListener('submit', e => {
    if (U.view !== 'lists' && !(s.shopping && ['meals', 'reset'].includes(U.view) && v('kind') === 'grocery')) go('lists'); return; }
   case 'routine': { if (!v('title')) return; const b = base('rt', { type: 'routine' }), turns = v('turnson') ? v('turns').split(',').filter(id => person(id)) : [];
    put({ ...b, title: v('title'), every: Math.max(1, +v('every') || 1), unit: v('unit'), next: v('next'), area: v('area'), effort: EFFORT[v('effort')] ? v('effort') : '', ...turnsSaved(b, turns, readWho(f)), notes: readNotes(), links: readLinks(f) }); closeSheet(); toast(s.id ? 'Saved' : v('area') ? 'Added to ' + v('area') : 'House job added'); return; }
-  case 'bill': { if (!v('title')) return; const b = base('bl', { type: 'bill' }); put({ ...b, title: v('title'), amount: parseMoney(v('amount')), due: v('due'), repeat: v('repeat'), autopay: v('autopay') === '1', paidFor: b.paidFor && b.due === v('due'), who: readWho(f), notes: readNotes(), links: readLinks(f) }); closeSheet(); toast(s.id ? 'Saved' : 'Bill added'); return; }
+  case 'bill': { if (!v('title')) return; const b = base('bl', { type: 'bill' });
+   const repeatDay = b.due === v('due') && b.repeat === v('repeat') ? b.repeatDay : undefined;
+   put({ ...b, title: v('title'), amount: parseMoney(v('amount')), due: v('due'), repeat: v('repeat'), repeatDay, autopay: v('autopay') === '1', paidFor: b.paidFor && b.due === v('due'), who: readWho(f), notes: readNotes(), links: readLinks(f) }); closeSheet(); toast(s.id ? 'Saved' : 'Bill added'); return; }
   case 'project': { if (!v('title')) return; const b = base('pj', { type: 'project', expenses: [], quotes: [], photos: [], notes: '', links: readLinks(f) }); const r = put({ ...b, title: v('title'), status: v('status'), area: v('area'), start: v('start'), due: v('due'), budget: parseMoney(v('budget')), who: readWho(f) }); closeSheet(); if (!s.id) go('projects', r.id); return; }
   case 'trip': {
    if (!v('title') || readOnly) return;

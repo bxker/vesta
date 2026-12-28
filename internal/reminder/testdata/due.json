@@ -99,6 +99,15 @@
       "type": "event"
     },
     {
+      "alert": "30",
+      "date": "2026-08-31",
+      "id": "six",
+      "repeat": "semiannual",
+      "start": "14:00",
+      "title": "Checkup",
+      "type": "event"
+    },
+    {
       "alert": "60",
       "date": "2027-01-31",
       "id": "l",
@@ -511,6 +520,15 @@
           "title": "Gym",
           "body": "At 7am",
           "tag": "ev-b",
+          "url": "/#calendar"
+        },
+        {
+          "key": "ev:six:2027-02-28",
+          "at": "2027-02-28T13:30:00-05:00",
+          "who": [],
+          "title": "Checkup",
+          "body": "At 2pm",
+          "tag": "ev-six",
           "url": "/#calendar"
         },
         {

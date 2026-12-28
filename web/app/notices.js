@@ -55,6 +55,12 @@ const Notices = (() => {
       case 'weekly': { const n = diffDays(day, date); return n !== null && n % 7 === 0; }
       case 'biweekly': { const n = diffDays(day, date); return n !== null && n % 14 === 0; }
       case 'monthly': return day.slice(8) === date.slice(8);
+      case 'semiannual': {
+        const month = Number(day.slice(5, 7));
+        if (!validDay(date) || (month - Number(date.slice(5, 7))) % 6 !== 0) return false;
+        const last = new Date(Date.UTC(+day.slice(0, 4), month, 0)).getUTCDate();
+        return +day.slice(8) === Math.min(+date.slice(8), last);
+      }
       case 'yearly': return day.slice(5) === date.slice(5);
     }
     return false;

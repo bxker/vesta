@@ -56,7 +56,7 @@ function sheetEvent(id, o = {}) {
 <label class="field"><span>Date</span><input type="date" name="date" value="${esc(e.date)}" required></label>
 <div class="two"><label class="field"><span>Starts</span><input type="time" name="start" value="${esc(e.start || '')}"></label><label class="field"><span>Ends</span><input type="time" name="end" value="${esc(e.end || '')}"></label></div>
 ${whoPick(e.who)}
-<div class="two"><label class="field"><span>Repeats</span>${sel('repeat', [['', 'Doesn’t repeat'], ['weekly', 'Every week'], ['biweekly', 'Every 2 weeks'], ['monthly', 'Every month'], ['yearly', 'Every year']], e.repeat || '')}</label>
+<div class="two"><label class="field"><span>Repeats</span>${sel('repeat', EVENT_REPEATS, e.repeat || '')}</label>
 <label class="field"><span>Reminder</span>${sel('alert', [['', 'Default'], ['0', 'At the time'], ['10', '10 min before'], ['30', '30 min before'], ['60', '1 hour before'], ['1440', '1 day before'], ['none', 'No reminder']], e.alert ?? '')}</label></div>
 <label class="field"><span>Where</span><input type="text" name="where" value="${esc(e.where || '')}" maxlength="120"></label>
 ${linkField(linksOf(e).concat(o.links || []).filter((x, i, a) => a.indexOf(x) === i))}
@@ -261,7 +261,15 @@ function parseIcs(text) {
   if (key === 'SUMMARY') cur.title = un(val).slice(0, 140);
   else if (key === 'LOCATION') cur.where = un(val).slice(0, 120);
   else if (key === 'UID') cur.uid = val.slice(0, 200);
-  else if (key === 'RRULE') { const f = /FREQ=(\w+)/.exec(val), n = /INTERVAL=(\d+)/.exec(val); const fr = f && f[1]; cur.repeat = fr === 'WEEKLY' ? (n && n[1] === '2' ? 'biweekly' : 'weekly') : fr === 'MONTHLY' ? 'monthly' : fr === 'YEARLY' ? 'yearly' : ''; const u = /UNTIL=(\d{8})/.exec(val); if (u) cur.until = `${u[1].slice(0, 4)}-${u[1].slice(4, 6)}-${u[1].slice(6, 8)}`; }
+  else if (key === 'RRULE') {
+   const freq = /(?:^|;)FREQ=(\w+)/i.exec(val)?.[1].toUpperCase();
+   const interval = Number(/(?:^|;)INTERVAL=(\d+)/i.exec(val)?.[1] || 1);
+   if (freq === 'WEEKLY') cur.repeat = interval === 2 ? 'biweekly' : 'weekly';
+   else if (freq === 'MONTHLY') cur.repeat = interval === 6 ? 'semiannual' : 'monthly';
+   else cur.repeat = freq === 'YEARLY' ? 'yearly' : '';
+   const u = /UNTIL=(\d{8})/i.exec(val);
+   if (u) cur.until = `${u[1].slice(0, 4)}-${u[1].slice(4, 6)}-${u[1].slice(6, 8)}`;
+  }
   else if (key === 'DTSTART' || key === 'DTEND') {
    const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})\d{0,2}(Z)?)?/.exec(val); if (!m) continue;
    let d = `${m[1]}-${m[2]}-${m[3]}`, tm = '';
@@ -298,12 +306,19 @@ function buildIcs(o) {
  const dt = (d, t) => d.replace(/-/g, '') + (t ? 'T' + t.replace(':', '') + '00' : '');
  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '').slice(0, 15) + 'Z';
  const RR = { weekly: 'FREQ=WEEKLY', biweekly: 'FREQ=WEEKLY;INTERVAL=2', monthly: 'FREQ=MONTHLY', yearly: 'FREQ=YEARLY', quarterly: 'FREQ=MONTHLY;INTERVAL=3', Daily: 'FREQ=DAILY', Weekly: 'FREQ=WEEKLY', Biweekly: 'FREQ=WEEKLY;INTERVAL=2', Monthly: 'FREQ=MONTHLY', Quarterly: 'FREQ=MONTHLY;INTERVAL=3' };
+ // BYSETPOS takes the earlier of the original day and the month's last day.
+ const rule = r => {
+  if (r.repeat !== 'semiannual') return RR[r.repeat] || '';
+  const day = r.repeatDay || pd(r.date || r.due).getDate();
+  return 'FREQ=MONTHLY;INTERVAL=6' + (day > 28 ? `;BYMONTHDAY=${day},-1;BYSETPOS=1` : '');
+ };
  const alarm = (trig, title) => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + ie(title), 'TRIGGER' + trig, 'END:VALARM'];
  const allDay = (uidv, date, title, desc, trig, rrule) => { L.push('BEGIN:VEVENT', 'UID:' + uidv + '@eavesfold', 'DTSTAMP:' + stamp, 'SUMMARY:' + ie(title), 'DTSTART;VALUE=DATE:' + dt(date), 'DTEND;VALUE=DATE:' + dt(addDays(date, 1)), 'TRANSP:TRANSPARENT'); if (rrule) L.push('RRULE:' + rrule); if (desc) L.push('DESCRIPTION:' + ie(desc)); if (trig) L.push(...alarm(trig, title)); L.push('END:VEVENT'); };
  for (const e of of('event')) {
   L.push('BEGIN:VEVENT', 'UID:' + e.id + '@eavesfold', 'DTSTAMP:' + stamp, 'SUMMARY:' + ie(e.title));
   if (e.start) L.push('DTSTART:' + dt(e.date, e.start), 'DTEND:' + dt(e.date, e.end && e.end > e.start ? e.end : addMin(e.start, 60))); else L.push('DTSTART;VALUE=DATE:' + dt(e.date), 'DTEND;VALUE=DATE:' + dt(addDays(e.date, 1)));
-  if (e.repeat && RR[e.repeat]) L.push('RRULE:' + RR[e.repeat] + (e.until ? ';UNTIL=' + dt(e.until) : ''));
+  const repeat = rule(e);
+  if (repeat) L.push('RRULE:' + repeat + (e.until ? ';UNTIL=' + dt(e.until) : ''));
   if (e.where) L.push('LOCATION:' + ie(e.where));
   L.push('DESCRIPTION:' + ie([whoText(e.who), related(e).map(r => recordName(r) + ': ' + r.title).join('\n'), e.notes].filter(Boolean).join('\n')));
   const a = e.alert === 'none' ? null : e.alert !== '' && e.alert != null ? e.alert : e.start ? o.ev : null;
@@ -311,7 +326,7 @@ function buildIcs(o) {
   L.push('END:VEVENT');
  }
  if (o.tasks) for (const k of openTasks()) if (k.waitDue || k.due) allDay(k.id, k.waitOn && k.waitDue ? k.waitDue : k.due, 'To do: ' + k.title, whoText(k.who) + (k.project && R.get(k.project) ? '\nProject: ' + R.get(k.project).title : ''), ';RELATED=START:PT9H', k.every ? `FREQ=${{ days: 'DAILY', weeks: 'WEEKLY', months: 'MONTHLY', years: 'YEARLY' }[k.unit]};INTERVAL=${k.every}` : '');
- if (o.bills) for (const b of bills()) if (!b.paidFor && b.due) allDay(b.id, b.due, 'Pay ' + b.title + (b.amount ? ' ' + money(b.amount) : '') + (b.autopay ? ' (autopay)' : ''), '', ';RELATED=START:-PT15H', b.repeat && RR[b.repeat] ? RR[b.repeat] : '');
+ if (o.bills) for (const b of bills()) if (!b.paidFor && b.due) allDay(b.id, b.due, 'Pay ' + b.title + (b.amount ? ' ' + money(b.amount) : '') + (b.autopay ? ' (autopay)' : ''), '', ';RELATED=START:-PT15H', rule(b));
  if (o.routines) for (const r of routines()) if (r.next) allDay(r.id, r.next, r.title, 'Every ' + r.every + ' ' + r.unit + (r.area ? ' · ' + r.area : ''), ';RELATED=START:PT9H');
  for (const g of goals()) {
   if (g.status === 'Done') continue;

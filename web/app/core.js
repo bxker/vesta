@@ -7,7 +7,7 @@ const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
 const today = () => ymd(new Date());
 const pd = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
 const addDays = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ymd(d); };
-const addMonths = (s, n) => { const d = pd(s); const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return ymd(d); };
+const addMonths = (s, n, anchorDay) => { const d = pd(s); const day = anchorDay || d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return ymd(d); };
 const diffDays = (a, b) => Math.round((pd(a) - pd(b)) / 864e5);
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], WDL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -240,6 +240,11 @@ function eventOn(e, day) {
  if (e.repeat === 'weekly') return diffDays(day, e.date) % 7 === 0;
  if (e.repeat === 'biweekly') return diffDays(day, e.date) % 14 === 0;
  if (e.repeat === 'monthly') return pd(day).getDate() === pd(e.date).getDate();
+ if (e.repeat === 'semiannual') {
+  const start = pd(e.date), target = pd(day);
+  const months = 12 * (target.getFullYear() - start.getFullYear()) + target.getMonth() - start.getMonth();
+  return months % 6 === 0 && addMonths(e.date, months) === day;
+ }
  if (e.repeat === 'yearly') return day.slice(5) === e.date.slice(5);
  return false;
 }
@@ -317,7 +322,9 @@ function goalPct(g) {
 
 /* ================= repeating dates ================= */
 const stepDate = (s, n, unit) => unit === 'days' ? addDays(s, n) : unit === 'weeks' ? addDays(s, 7 * n) : unit === 'months' ? addMonths(s, n) : addMonths(s, 12 * n);
-const BILLREP = { '': 'One-time', monthly: 'Every month', quarterly: 'Every 3 months', yearly: 'Every year', biweekly: 'Every 2 weeks', weekly: 'Every week' };
+const BILLREP = { '': 'One-time', monthly: 'Every month', quarterly: 'Every 3 months', semiannual: 'Every 6 months', yearly: 'Every year', biweekly: 'Every 2 weeks', weekly: 'Every week' };
+const repeatLabel = key => Object.hasOwn(BILLREP, key) ? BILLREP[key].toLowerCase() : key;
+const EVENT_REPEATS = [['', 'Doesn’t repeat'], ...['weekly', 'biweekly', 'monthly', 'semiannual', 'yearly'].map(key => [key, BILLREP[key]])];
 const everyText = r => +r.every === 1 ? 'every ' + r.unit.slice(0, -1) : 'every ' + r.every + ' ' + r.unit;
 // The next date of a repeating task: the first one after today and after the current date. It counts
 // from the date the task was given (from), so a week's delay or a short month never shifts the rest.
@@ -514,7 +521,17 @@ function pointsNote(a) {
  return ` · +${p} ${p === 1 ? 'point' : 'points'}, ${n} of ${tg} this week` + (n >= tg && n - p < tg ? '. You reached the target together' : '');
 }
 
-const billNext = (due, rep) => rep === 'monthly' ? addMonths(due, 1) : rep === 'quarterly' ? addMonths(due, 3) : rep === 'yearly' ? addMonths(due, 12) : rep === 'biweekly' ? addDays(due, 14) : rep === 'weekly' ? addDays(due, 7) : '';
+function billNext(due, rep, repeatDay) {
+ switch (rep) {
+  case 'weekly': return addDays(due, 7);
+  case 'biweekly': return addDays(due, 14);
+  case 'monthly': return addMonths(due, 1);
+  case 'quarterly': return addMonths(due, 3);
+  case 'semiannual': return addMonths(due, 6, repeatDay);
+  case 'yearly': return addMonths(due, 12);
+  default: return '';
+ }
+}
 
 /* ================= ui state ================= */
 const VIEWS = ['today', 'calendar', 'tasks', 'lists', 'house', 'money', 'projects', 'goals', 'meals', 'trips', 'pages', 'reset', 'activity', 'family', 'more', 'search'];
