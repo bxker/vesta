@@ -5,7 +5,7 @@
 
 // One folded letter for each letter, so a place in the folded text is the same place in the text.
 const foldText = s => Array.from(s, c => (c.normalize('NFD').replace(/\p{M}/gu, '') || c).toLowerCase()[0] || c).join('');
-const plainText = s => String(s).replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*|~~|__|\*(?=\S)|(?<=\S)\*|^[#>\-*\s]+(\[[ xX]\]\s*)?/gm, '').replace(/\s+/g, ' ').trim();
+const plainText = s => String(s).replace(/\[\[[A-Za-z0-9_-]{1,64}\|([^\]\n]*)\]\]/g, '$1').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*|~~|__|\*(?=\S)|(?<=\S)\*|^[#>\-*\s]+(\[[ xX]\]\s*)?/gm, '').replace(/\s+/g, ' ').trim();
 
 // The words of a record besides its title: notes, places, ingredients, quotes and so on. Not ids,
 // dates, photos or choices from a menu.

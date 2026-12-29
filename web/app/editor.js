@@ -1,13 +1,25 @@
 'use strict';
 /* ================= rich text: stored as simple markdown, edited as formatted text ================= */
+// A link to a note or any other item: [[id|label]], like Obsidian's [[target|alias]]. It goes by
+// the id, so renaming the item keeps the link; it shows the item's name today, and the label only
+// once the item is gone.
+const WIKI = /\[\[([A-Za-z0-9_-]{1,64})\|([^\]\n]{0,200})\]\]/g;
+const wikiLabel = t => String(t || 'Untitled').replace(/[\[\]|\n]/g, ' ').trim().slice(0, 120) || 'Untitled';
+function wikiHtml(id, label) {
+ const r = R.get(id);
+ if (!r) return `<span class="wl gone" data-wl="${esc(id)}" contenteditable="false" title="This was deleted">${esc(label || 'Deleted')}</span>`;
+ return `<a class="wl" data-wl="${esc(id)}" data-act="open-rec" data-id="${esc(id)}" href="#" contenteditable="false">${icon(r.type === 'page' ? 'page' : tIcon(r.type), 14)}${esc(wikiLabel(r.title))}</a>`;
+}
 function mdInline(s) {
- const links = [];
- let t = String(s).replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]{1,500})\)/g, (m, txt, url) => { links.push([txt, url]); return '\u0000' + (links.length - 1) + '\u0000'; });
+ const links = [], wikis = [];
+ // The characters that hold places below can't come from the text itself.
+ let t = String(s).replace(/[\u0000\u0001\u0002]/g, '').replace(WIKI, (m, id, label) => { wikis.push([id, label]); return '\u0001' + (wikis.length - 1) + '\u0001'; }).replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]{1,500})\)/g, (m, txt, url) => { links.push([txt, url]); return '\u0000' + (links.length - 1) + '\u0000'; });
  t = esc(t)
   .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
   .replace(/~~(.+?)~~/g, '<s>$1</s>')
   .replace(/(^|[\s(])_(\S(?:.*?\S)?)_(?=[\s).,!?:;]|$)/g, '$1<i>$2</i>');
- return t.replace(/\u0000(\d+)\u0000/g, (m, i) => { const [txt, url] = links[+i]; return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(txt)}</a>`; });
+ return t.replace(/\u0000(\d+)\u0000/g, (m, i) => { const [txt, url] = links[+i]; return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(txt)}</a>`; })
+  .replace(/\u0001(\d+)\u0001/g, (m, i) => wikiHtml(...wikis[+i]));
 }
 function mdToHtml(md) {
  const lines = String(md || '').replace(/\r/g, '').split('\n'), out = [];
@@ -35,6 +47,7 @@ function edInline(node) {
   if (c.nodeType === 3) { s += c.data.replace(/\u00a0/g, ' '); continue; }
   if (c.nodeType !== 1) continue;
   const tg = c.tagName, inner = edInline(c);
+  if (c.dataset && c.dataset.wl) { s += `[[${c.dataset.wl}|${wikiLabel(c.textContent)}]]`; continue; }
   if (tg === 'BR') s += '\n';
   else if (tg === 'UL' || tg === 'OL') continue;
   else if (!inner.trim()) s += inner;
@@ -54,7 +67,7 @@ function edToMd(root) {
    if (c.nodeType === 3) { run += c.data.replace(/\u00a0/g, ' '); continue; }
    if (c.nodeType !== 1) continue;
    const tg = c.tagName;
-   if (INLINE.has(tg)) { run += edInline({ childNodes: [c] }); continue; }
+   if (INLINE.has(tg) || (c.dataset && c.dataset.wl)) { run += edInline({ childNodes: [c] }); continue; }
    if (tg === 'BR') { flush(); continue; }
    flush();
    if (/^H[1-6]$/.test(tg)) { const t = edInline(c).replace(/\n+/g, ' ').trim(); if (t) out.push('# ' + t); }
@@ -74,7 +87,7 @@ const RTE_SAVE = new Map();
 function rte(key, md, opts = {}) {
  const b = (cmd, label, aria) => `<button type="button" data-cmd="${cmd}" aria-label="${aria}" title="${aria}">${label}</button>`;
  return `<div class="rte${opts.big ? ' big' : ''}" data-rte="${esc(key)}">
-<div class="tb" role="toolbar" aria-label="Formatting">${b('bold', 'B', 'Bold')}${b('italic', '<i style="font-family:Georgia,serif">I</i>', 'Italic')}${b('strikeThrough', '<s>S</s>', 'Strikethrough')}<span class="sep"></span>${b('h', 'H', 'Heading')}${b('ul', icon('list'), 'Bullet list')}${b('cl', icon('task'), 'Checklist')}${b('ol', '1.', 'Numbered list')}${b('q', '❝', 'Quote')}${b('link', icon('link'), 'Link')}${b('hr', '—', 'Divider')}</div>
+<div class="tb" role="toolbar" aria-label="Formatting">${b('bold', 'B', 'Bold')}${b('italic', '<i style="font-family:Georgia,serif">I</i>', 'Italic')}${b('strikeThrough', '<s>S</s>', 'Strikethrough')}<span class="sep"></span>${b('h', 'H', 'Heading')}${b('ul', icon('list'), 'Bullet list')}${b('cl', icon('task'), 'Checklist')}${b('ol', '1.', 'Numbered list')}${b('q', '❝', 'Quote')}${b('link', icon('link'), 'Link')}${b('wiki', '[[', 'Link to a note or anything in Vesta')}${b('hr', '—', 'Divider')}</div>
 <div class="lkbar"><label class="vh" for="lk-${esc(key)}">Link address</label><input type="text" id="lk-${esc(key)}" placeholder="https://…" inputmode="url"><button type="button" class="btn sm primary" data-cmd="addlink">Add</button></div>
 <div class="ed" id="ed-${esc(key)}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${esc(opts.label || 'Notes')}" data-ph="${esc(opts.ph || 'Write anything. Type “- ” for a list, “[] ” for a checklist, “# ” for a heading.')}">${mdToHtml(md)}</div></div>`;
 }
@@ -94,6 +107,7 @@ function edCmd(cmd, btn) {
  else if (cmd === 'hr') ex('insertHorizontalRule');
  else if (cmd === 'ul') { const u = closestIn(ed, 'ul'); if (u && u.classList.contains('cl')) { u.classList.remove('cl'); [...u.children].forEach(li => li.removeAttribute('data-c')); } else ex('insertUnorderedList'); }
  else if (cmd === 'cl') { let u = closestIn(ed, 'ul'); if (u && u.classList.contains('cl')) ex('insertUnorderedList'); else { if (!u) { ex('insertUnorderedList'); u = closestIn(ed, 'ul'); } if (u) { u.classList.add('cl'); [...u.children].forEach(li => { if (!li.dataset.c) li.dataset.c = '0'; }); } } }
+ else if (cmd === 'wiki') { const s = getSelection(); wikiPick(ed, s.rangeCount && inEd(ed, s.anchorNode) ? s.getRangeAt(0).cloneRange() : null, 0); return; }
  else if (cmd === 'link') { const s = getSelection(); rteRange = s.rangeCount && inEd(ed, s.anchorNode) ? s.getRangeAt(0).cloneRange() : null; const bar = btn.closest('.rte').querySelector('.lkbar'); bar.classList.add('on'); const inp = bar.querySelector('input'); inp.value = ''; inp.focus(); return; }
  else if (cmd === 'addlink') {
   const bar = btn.closest('.lkbar'), inp = bar.querySelector('input'); let url = inp.value.trim(); bar.classList.remove('on');
@@ -122,8 +136,27 @@ document.addEventListener('keydown', e => {
  if ((e.metaKey || e.ctrlKey) && /^[bik]$/i.test(e.key)) { e.preventDefault(); const k = e.key.toLowerCase(); edCmd(k === 'b' ? 'bold' : k === 'i' ? 'italic' : 'link', ed.closest('.rte').querySelector('.tb button')); return; }
  if (e.key === 'Enter' && !e.shiftKey) setTimeout(() => { const li = closestIn(ed, 'ul.cl > li'); if (li) li.dataset.c = '0'; const h = closestIn(ed, 'h3'); if (h && !h.textContent.trim()) document.execCommand('formatBlock', false, 'p'); }, 0);
 });
+// Picks what to link to and puts it where the cursor was; back first removes the typed [[.
+function wikiPick(ed, range, back) {
+ const owner = ed.closest('[data-rte]'), key = owner ? owner.dataset.rte : '', self = key.replace(/^[a-z]+-/, '');
+ openPicker([self, U.sheet && U.sheet.id].filter(Boolean), id => {
+  const r = R.get(id); if (!r) return;
+  // The screen may have been drawn again meanwhile: then the cursor goes to the end.
+  const cur = document.getElementById(ed.id) || ed, s = getSelection();
+  cur.focus();
+  if (cur === ed && range && document.contains(range.startContainer)) { s.removeAllRanges(); s.addRange(range); }
+  else { const r2 = document.createRange(); r2.selectNodeContents(cur); r2.collapse(false); s.removeAllRanges(); s.addRange(r2); if (!cur.textContent.endsWith('[['.slice(0, back))) back = 0; ed = cur; }
+  for (let i = 0; i < back; i++) document.execCommand('delete');
+  document.execCommand('insertHTML', false, wikiHtml(id, r.title) + '&nbsp;');
+  edChanged(ed);
+ });
+}
 document.addEventListener('input', e => {
  const ed = e.target.closest && e.target.closest('.ed'); if (!ed) return;
+ if (/^insert(Text|CompositionText)$/.test(e.inputType) && e.data && e.data.slice(-1) === '[') {
+  const s = getSelection(), n = s.anchorNode;
+  if (n && n.nodeType === 3 && s.anchorOffset >= 2 && n.data.slice(s.anchorOffset - 2, s.anchorOffset) === '[[') { edChanged(ed); wikiPick(ed, s.getRangeAt(0).cloneRange(), 2); return; }
+ }
  if (e.inputType === 'insertText' && e.data === ' ') {
   const s = getSelection(); const blk = edBlock(ed);
   if (blk && s.rangeCount) {

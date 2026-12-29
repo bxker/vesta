@@ -104,3 +104,17 @@ main:has(.nx){max-width:96rem}
  .nx[data-at=list] .nx-lhead h2{position:static;width:auto;height:auto;overflow:visible;clip:auto}
  .nx .nx-lhead h2{font-size:16px}
 }
+
+/* [[ ]] links, in any rich text (editor.js), and what links here */
+.wl{display:inline-flex;align-items:baseline;gap:3px;color:var(--brand);font-weight:600;text-decoration:none;border-bottom:1.5px solid color-mix(in srgb,var(--brand) 45%,transparent);line-height:1.25;cursor:pointer;-webkit-user-modify:read-only}
+.ed a.wl,.rendered a.wl{text-decoration:none;color:var(--brand)}
+.wl svg{width:14px;height:14px;align-self:center;flex:none}
+.wl.gone{color:var(--ink2);border-bottom-style:dashed;cursor:default}
+.nx-blist{display:flex;flex-direction:column;gap:6px}
+.nx-brow{display:flex;align-items:center;gap:8px;background:var(--surf);border-radius:12px;padding:0 10px 0 0}
+.nx-bopen{flex:1;display:block;text-align:start;border:0;background:none;padding:10px 0 10px 14px;min-width:0}
+.nx-bopen b{display:flex;align-items:center;gap:6px;font-size:15px}
+.nx-bopen b svg{color:var(--ink2);flex:none}
+.nx-bopen b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nx-bopen>span{display:block;font-size:13px;color:var(--ink2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx-blink{order:2;flex:none;border:0;border-radius:8px;background:var(--brandbg);color:var(--brand);font-size:13px;font-weight:600;min-height:34px;padding:0 12px}

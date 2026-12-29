@@ -6,9 +6,9 @@ const load = require('./load');
 const same = (x, y, m) => assert.deepEqual(JSON.parse(JSON.stringify(x)), y, m);
 
 function app() {
- const a = load(['core.js', 'editor.js', 'views1.js', 'views2.js', 'notes.js', 'sheets.js', 'actions.js'],
+ const a = load(['core.js', 'editor.js', 'views1.js', 'views2.js', 'notes.js', 'search.js', 'sheets.js', 'actions.js'],
   ['viewPages', 'act', 'folders', 'folderOf', 'folderPath', 'parentOf', 'canNest', 'nestFolder', 'moveNote', 'deleteFolder',
-   'migrateFolders', 'notesIn', 'sortNotes', 'notesAt', 'NOTES_FORM', 'NOTES_UI', 'HOME_', 'pages', 'icon', 'setDB: d => { DB = d; }'],
+   'migrateFolders', 'notesIn', 'sortNotes', 'notesAt', 'NOTES_FORM', 'NOTES_UI', 'HOME_', 'pages', 'icon', 'mdInline', 'backlinks', 'plainText', 'setDB: d => { DB = d; }'],
   'function viewSearch() { return ""; } window.scrollTo = () => {}; const HOME_ = () => HOME;');
  a.setHome({ name: 'Our home', people: [{ id: 'ana', name: 'Ana', c: 1 }] });
  a.setMe('ana');
@@ -201,4 +201,54 @@ test('A note’s saved icon can’t put markup into the page, wherever icons are
  assert.doesNotMatch(a.viewPages(), /<img|onerror/);
  a.U.pview = 'list'; a.U.detail = null;
  assert.doesNotMatch(a.viewPages(), /<img|onerror/);
+});
+
+test('[[ ]] links go by id: they show the name today, survive a rename, and count as backlinks', () => {
+ const a = app();
+ a.note('reno', 'Kitchen reno', {});
+ a.note('dw', 'Dishwasher', { body: 'Bought for the [[reno|Kitchen reno]] in March.' });
+ a.add('task', 't1', 'Book the service', { notes: 'See [[dw|Dishwasher]]' });
+ assert.match(a.mdInline('the [[reno|old name]] plan'), /data-wl="reno"[^>]*>.*Kitchen reno<\/a>/);
+ a.R.set('reno', { ...a.R.get('reno'), title: 'Kitchen remodel' });
+ assert.match(a.mdInline('the [[reno|Kitchen reno]] plan'), />[^<]*<\/svg>Kitchen remodel<\/a>/);
+ assert.match(a.mdInline('[[gone|Old note]]'), /class="wl gone"[^>]*>Old note</);
+ assert.doesNotMatch(a.mdInline('[[bad id!|x]]'), /data-wl/);
+ same(a.backlinks('dw').map(r => r.id), ['t1']);
+ same(a.backlinks('reno').map(r => r.id), ['dw']);
+ assert.equal(a.plainText('the [[reno|Kitchen reno]] plan'), 'the Kitchen reno plan');
+});
+
+test('A note lists what links to it and what names it without a link, and Link turns a mention into one', () => {
+ const a = app();
+ a.note('dw', 'Dishwasher', { body: 'Bosch' });
+ a.note('reno', 'Kitchen reno', { body: 'The new [[dw|Dishwasher]] goes left of the sink.' });
+ a.note('move', 'Moving checklist', { body: '- Pull the dishwasher out\n- Check the hose' });
+ a.note('other', 'Dishwashers compared', { body: 'Dishwashers in general' });
+ a.U.view = 'pages'; a.U.detail = 'dw';
+ const html = a.viewPages();
+ assert.match(html, /Linked from <small>1<\/small>/);
+ assert.match(html, /The new Dishwasher goes left of the sink\./);
+ assert.match(html, /Mentioned without a link <small>1<\/small>/);
+ assert.match(html, /data-act="note-link-mention" data-id="move" data-q="dw"/);
+ a.click('note-link-mention', 'move', 'dw');
+ assert.equal(a.R.get('move').body, '- Pull the [[dw|dishwasher]] out\n- Check the hose');
+ same(a.backlinks('dw').map(r => r.id).sort(), ['move', 'reno']);
+ assert.doesNotMatch(a.viewPages(), /Mentioned without a link/);
+ a.undo();
+ assert.equal(a.R.get('move').body, '- Pull the dishwasher out\n- Check the hose');
+});
+
+test('Text can’t fake the editor’s placeholders, and mentions skip short or everyday titles', () => {
+ const a = app();
+ assert.doesNotThrow(() => a.mdInline('odd \u00010\u0001 and \u00000\u0000 text'));
+ assert.equal(a.mdInline('a\u0001b'), 'ab');
+ a.note('mom', 'Mom', {}); a.note('home', 'Home', {});
+ a.note('x', 'Visit', { body: 'Call Mom' });
+ for (let i = 0; i < 32; i++) a.note('h' + i, 'Note ' + i, { body: 'Back home by six' });
+ a.U.view = 'pages'; a.U.detail = 'mom';
+ assert.doesNotMatch(a.viewPages(), /Mentioned without a link/, 'three letters is too short');
+ a.U.detail = 'home';
+ const html = a.viewPages();
+ assert.doesNotMatch(html, /Mentioned without a link/);
+ assert.match(html, /comes up in more than 30 notes/);
 });

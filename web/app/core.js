@@ -82,6 +82,7 @@ const LINKABLE = ['task', 'event', 'goal', 'project', 'trip', 'bill', 'routine',
 /* ================= store ================= */
 const R = new Map();
 let lastSave = Promise.resolve(); // the newest put()'s write, for a caller that must know it landed (notes.js)
+let RGEN = 0; // goes up when R changes, for what is worked out from all of it (wikiIndex)
 let HOME = { name: 'Our home', people: [{ id: 'p1', name: 'Person 1', c: 2 }, { id: 'p2', name: 'Person 2', c: 0 }] };
 let homeSaved = false; // home/settings exists in the store (until then HOME is the default above)
 const LOGS = new Map();
@@ -105,7 +106,7 @@ function put(rec, verb, detail) {
  const prev = R.get(rec.id);
  rec = { ...rec, updatedAt: Date.now(), by: me() };
  if (!prev && !rec.createdBy) rec.createdBy = me();
- R.set(rec.id, rec);
+ R.set(rec.id, rec); RGEN++;
  if (verb !== false) logAct(verb || (prev ? 'edited' : 'added'), rec, detail);
  render();
  if (DB) (lastSave = enqueue('items/' + rec.id, () => DB.doc('items/' + rec.id).set(clean(rec)))).catch(writeErr); else { saveLocal(); lastSave = Promise.resolve(); }
@@ -113,7 +114,7 @@ function put(rec, verb, detail) {
 }
 function patch(id, ch, verb, detail) { const r = R.get(id); if (r) return put({ ...r, ...ch }, verb, detail); }
 function del(id, quiet) {
- if (readOnly) return; const r = R.get(id); if (!r) return; R.delete(id);
+ if (readOnly) return; const r = R.get(id); if (!r) return; R.delete(id); RGEN++;
  if (!quiet) logAct('deleted', r, '', r);
  render();
  if (DB) enqueue('items/' + id, () => DB.doc('items/' + id).delete()).catch(writeErr); else saveLocal();
@@ -159,6 +160,7 @@ async function connect() {
    if (ch.type === 'removed') R.delete(ch.doc.id);
    else R.set(ch.doc.id, { ...ch.doc.data(), id: ch.doc.id });
   }
+  RGEN++;
   if (!snap.metadata.fromCache) { loaded = true; stale = false; clearTimeout(loadTimer); }
   else if (snap.size) loaded = true;
   inferPeople(); resolveMe(); repairTurns(); render();
@@ -265,9 +267,21 @@ function itemsOn(day, who = U.who) {
 
 /* ================= links ================= */
 const linksOf = r => (Array.isArray(r && r.links) ? r.links : []).filter(id => R.has(id));
+// [[id|label]] in any text is a link to that item (editor.js writes them). Which items link to which,
+// worked out on the device and kept until something changes.
+const WIKI_ID = /\[\[([A-Za-z0-9_-]{1,64})\|/g;
+let wikiIdx = null, wikiKey = '';
+function wikiIndex() {
+ const key = RGEN + ':' + R.size; if (wikiIdx && wikiKey === key) return wikiIdx;
+ const m = new Map();
+ for (const r of R.values()) for (const t of [r.body, r.notes, r.steps]) if (typeof t === 'string' && t.includes('[[')) for (const x of t.matchAll(WIKI_ID)) {
+  if (x[1] === r.id) continue; let s = m.get(x[1]); if (!s) m.set(x[1], s = new Set()); s.add(r.id);
+ }
+ wikiIdx = m; wikiKey = key; return m;
+}
 function backlinks(id) {
- const out = [];
- for (const r of R.values()) if (r.id !== id && ((Array.isArray(r.links) && r.links.includes(id)) || r.project === id || r.trip === id)) out.push(r);
+ const out = [], wiki = wikiIndex().get(id);
+ for (const r of R.values()) if (r.id !== id && ((Array.isArray(r.links) && r.links.includes(id)) || r.project === id || r.trip === id || (wiki && wiki.has(r.id)))) out.push(r);
  return out;
 }
 function related(r) { const ids = new Set(linksOf(r)); backlinks(r.id).forEach(b => ids.add(b.id)); ids.delete(r.id); return [...ids].map(id => R.get(id)).filter(Boolean); }

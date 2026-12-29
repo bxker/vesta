@@ -125,6 +125,8 @@ function moveFolders() {
 }
 
 /* ---------- notes ---------- */
+// Text with each [[id|label]] as the linked item's name today.
+const wikiText = t => String(t || '').replace(WIKI, (m, id, label) => { const r = R.get(id); return r ? wikiLabel(r.title) : label; });
 // Tags are written in the note itself, like Apple Notes: #word (a heading's "# " doesn't count).
 const tagsOf = p => { const out = new Set(); const re = /(^|[\s(])#([\p{L}\p{N}][\p{L}\p{N}_-]{0,39})/gu; let m; const b = String(p.body || '').replace(/\]\([^)]*\)/g, ']'); while ((m = re.exec(b))) out.add(m[2].toLowerCase()); return [...out]; };
 // Notes kept on other things, shown here without copying them: they keep their owner and id.
@@ -140,7 +142,7 @@ function notesIn(place, { deep = false, tag = null, all = folders() } = {}) {
  if (tag) ps = ps.filter(p => tagsOf(p).includes(tag));
  return ps;
 }
-const plainPreview = p => String(p.body || '').replace(/^[#>\-* \[\]xX0-9.]+/gm, '').replace(/\*\*|~~|__|\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim().slice(0, 140);
+const plainPreview = p => wikiText(p.body).replace(/^[#>\-* \[\]xX0-9.]+/gm, '').replace(/\*\*|~~|__|\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim().slice(0, 140);
 function sortNotes(ps, sort = NOTES_UI.sort) {
  const key = sort === 'title' ? (a, b) => String(a.title || 'Untitled').localeCompare(String(b.title || 'Untitled'))
   : sort === 'created' ? (a, b) => (b.createdAt || 0) - (a.createdAt || 0) : (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0);
@@ -232,7 +234,55 @@ function noteView(p, cur, all) {
 <p class="nx-meta"><button type="button" class="nx-fchip" data-act="note-move" data-id="${p.id}">${icon('folder', 14)} ${esc(fo ? pathText(fo, all) : 'No folder')}</button><span>${p.by ? 'Edited by ' + esc(pName(p.by)) + ' · ' : ''}${p.updatedAt ? esc(dayLabel(ymd(new Date(p.updatedAt)))) : ''} <span class="saved" id="saved-${p.id}"></span></span></p>
 ${tagsOf(p).length ? `<div class="ptags" style="margin:0 0 10px">${tagsOf(p).map(t => `<button type="button" class="tagc" data-act="ptag-open" data-id="${esc(t)}">#${esc(t)}</button>`).join('')}</div>` : ''}
 ${rte('page-' + p.id, p.body, { big: true, label: p.title || 'Note' })}
-${linksBlock(p)}</div>`;
+${noteLinks(p)}</div>`;
+}
+
+/* ---------- links: [[ ]] in the text, links added by hand, and mentions ---------- */
+const textField = r => r.type === 'page' ? 'body' : r.type === 'recipe' ? 'steps' : 'notes';
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// The title as a whole word, any case. Text already inside a [[ ]] link doesn't count.
+const MENTION_MIN = 4, MENTION_MAX = 30;
+function mentionAt(text, title) {
+ const t = String(title || '').trim(); if (t.length < MENTION_MIN || t === 'Untitled') return -1;
+ const m = new RegExp(`(?<![\\p{L}\\p{N}])${reEsc(t)}(?![\\p{L}\\p{N}])`, 'iu').exec(String(text || '').replace(WIKI, m => ' '.repeat(m.length)));
+ return m ? m.index : -1;
+}
+// Other notes, and notes on other things, that name this one without linking to it. A title of
+// four letters or more, as a whole word. One that comes up in more than 30 is an everyday word
+// (Home, Mom), so those aren't listed.
+function mentionsOf(p) {
+ const linked = new Set(backlinks(p.id).map(r => r.id)), out = [];
+ for (const r of [...pages(), ...attachedNotes()]) {
+  if (r.id === p.id || linked.has(r.id) || mentionAt(r.attached ? r.notes : r.body, p.title) < 0) continue;
+  out.push(r); if (out.length > MENTION_MAX) return { list: [], many: true };
+ }
+ return { list: out, many: false };
+}
+// The line around where one item links to or names another, with that link shown in bold.
+function contextOf(r, id, title) {
+ const text = String(r[textField(r)] || '');
+ let i = text.search(new RegExp(`\\[\\[${reEsc(id)}\\|`)); if (i < 0) i = mentionAt(text, title);
+ if (i < 0) return subOf(r);
+ const a = text.lastIndexOf('\n', i) + 1, b = text.indexOf('\n', i), line = text.slice(a, b < 0 ? undefined : b);
+ return wikiText(line).replace(/^[#>\-* \[\]xX0-9.]+/, '').trim().slice(0, 160);
+}
+function noteLinks(p) {
+ const out = linksOf(p).map(id => R.get(id)), back = backlinks(p.id), { list: ments, many } = mentionsOf(p);
+ const row = (r, extra = '') => `<div class="nx-brow">${extra}<button type="button" class="nx-bopen" data-act="${r.attached ? 'context-note' : 'open-rec'}" data-id="${r.id}"><b>${icon(r.type === 'page' ? r.icon || 'page' : tIcon(r.type), 15)}<span dir="auto">${esc(r.title || 'Untitled')}</span></b><span dir="auto">${esc(contextOf(r, p.id, p.title))}</span></button></div>`;
+ return `<h2><span>Links</span><button type="button" class="linkish" data-act="pick-link" data-id="${p.id}">${icon('link', 16)} Link something</button></h2>
+<div class="links" data-linkbox="${p.id}">${out.map(x => chip(x, true)).join('') || '<p class="note" style="margin:0">Type [[ in the note to link a note, task or event where you write about it.</p>'}</div>
+${back.length ? `<h2><span>Linked from <small>${back.length}</small></span></h2><div class="nx-blist">${back.map(r => row(r)).join('')}</div>` : ''}
+${many ? `<p class="note">“${esc(p.title)}” comes up in more than ${MENTION_MAX} notes, so those aren’t listed here.</p>` : ''}
+${ments.length ? `<h2><span>Mentioned without a link <small>${ments.length}</small></span></h2><div class="nx-blist">${ments.map(r => row(r, `<button type="button" class="nx-blink" data-act="note-link-mention" data-id="${r.id}" data-q="${p.id}" aria-label="Link “${esc(p.title)}” in ${esc(r.title || 'Untitled')}">Link</button>`)).join('')}</div>` : ''}`;
+}
+// Turns the first mention of a note in another into a [[ ]] link.
+function linkMention(srcId, targetId) {
+ const src = R.get(srcId), t = R.get(targetId); if (!src || !t) return false;
+ const f = textField(src), text = String(src[f] || ''), i = mentionAt(text, t.title); if (i < 0) return false;
+ const len = t.title.trim().length, was = text;
+ patch(srcId, { [f]: text.slice(0, i) + `[[${t.id}|${wikiLabel(text.slice(i, i + len))}]]` + text.slice(i + len) }, 'edited', 'Linked ' + t.title);
+ toast(`Linked in ${src.title || 'Untitled'}`, () => patch(srcId, { [f]: was }, false));
+ return true;
 }
 
 /* ---------- sheets ---------- */
@@ -318,6 +368,7 @@ const NOTES_ACT = {
  'note-move': (el, id) => sheetMoveNote(id),
  'note-move-to': (el, id) => { closeSheet(); moveNote(id, el.dataset.q || ''); },
  'note-more': (el, id) => sheetNoteMore(id),
+ 'note-link-mention': (el, id) => linkMention(id, el.dataset.q),
  'note-del': (el, id) => { closeSheet(); const r = del(id); go('pages', U.pfolder || 'all'); if (r) toast('Deleted ' + (r.title || 'note'), () => put(r, 'restored')); }
 };
 const NOTES_FORM = {
